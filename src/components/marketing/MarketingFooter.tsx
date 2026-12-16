@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { BrandLogo } from "@/components/ui/BrandLogo";
+import { SectionAnchorLink } from "@/components/marketing/SectionAnchorLink";
 
 export function MarketingFooter() {
   return (
@@ -25,36 +26,36 @@ export function MarketingFooter() {
               </p>
               <ul className="space-y-2.5 text-sm">
                 <li>
-                  <Link
+                  <SectionAnchorLink
                     href="/#features"
                     className="transition-colors hover:text-white"
                   >
                     Capabilities
-                  </Link>
+                  </SectionAnchorLink>
                 </li>
                 <li>
-                  <Link
+                  <SectionAnchorLink
                     href="/#how-it-works"
                     className="transition-colors hover:text-white"
                   >
                     How It Works
-                  </Link>
+                  </SectionAnchorLink>
                 </li>
                 <li>
-                  <Link
+                  <SectionAnchorLink
                     href="/#showcase"
                     className="transition-colors hover:text-white"
                   >
                     Product Showcase
-                  </Link>
+                  </SectionAnchorLink>
                 </li>
                 <li>
-                  <Link
+                  <SectionAnchorLink
                     href="/#solutions"
                     className="transition-colors hover:text-white"
                   >
                     Solutions
-                  </Link>
+                  </SectionAnchorLink>
                 </li>
               </ul>
             </div>
@@ -73,12 +74,12 @@ export function MarketingFooter() {
                   </Link>
                 </li>
                 <li>
-                  <Link
+                  <SectionAnchorLink
                     href="/#book-demo"
                     className="transition-colors hover:text-white"
                   >
                     Book a Demo
-                  </Link>
+                  </SectionAnchorLink>
                 </li>
                 <li>
                   <Link

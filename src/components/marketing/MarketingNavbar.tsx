@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Menu, Monitor, Moon, Sun, X } from "lucide-react";
 import { BrandLogo } from "@/components/ui/BrandLogo";
+import { SectionAnchorLink } from "@/components/marketing/SectionAnchorLink";
 import { useTheme, type ThemePreference } from "@/lib/theme";
 
 const NAV_LINKS = [
@@ -67,13 +68,13 @@ export function MarketingNavbar() {
           className="hidden items-center gap-1 md:flex"
         >
           {NAV_LINKS.map((item) => (
-            <Link
+            <SectionAnchorLink
               key={item.href}
               href={item.href}
               className="rounded-lg px-3.5 py-2 text-sm font-medium text-[var(--cw-ink-secondary)] transition-colors hover:bg-[var(--cw-surface-subtle)] hover:text-[var(--cw-ink)]"
             >
               {item.label}
-            </Link>
+            </SectionAnchorLink>
           ))}
         </nav>
 
@@ -97,13 +98,13 @@ export function MarketingNavbar() {
             Sign In
           </Link>
 
-          <Link
+          <SectionAnchorLink
             href="/#book-demo"
             className="cw-btn-gradient inline-flex h-9 items-center justify-center gap-1.5 rounded-xl px-4 text-sm font-semibold"
           >
             <span>Book a Demo</span>
             <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-          </Link>
+          </SectionAnchorLink>
         </div>
 
         <div className="flex items-center gap-2 md:hidden">
@@ -140,14 +141,14 @@ export function MarketingNavbar() {
         >
           <nav aria-label="Mobile navigation" className="flex flex-col space-y-1">
             {NAV_LINKS.map((item) => (
-              <Link
+              <SectionAnchorLink
                 key={item.href}
                 href={item.href}
                 onClick={() => setMobileOpen(false)}
                 className="rounded-xl px-3 py-2.5 text-sm font-medium text-[var(--cw-ink-secondary)] transition-colors hover:bg-[var(--cw-surface-subtle)] hover:text-[var(--cw-ink)]"
               >
                 {item.label}
-              </Link>
+              </SectionAnchorLink>
             ))}
           </nav>
 
@@ -159,13 +160,13 @@ export function MarketingNavbar() {
             >
               Sign In
             </Link>
-            <Link
+            <SectionAnchorLink
               href="/#book-demo"
               onClick={() => setMobileOpen(false)}
               className="cw-btn-gradient inline-flex h-10 items-center justify-center gap-1.5 rounded-xl px-4 text-sm font-semibold"
             >
               <span>Book a Demo</span>
-            </Link>
+            </SectionAnchorLink>
           </div>
         </div>
       ) : null}

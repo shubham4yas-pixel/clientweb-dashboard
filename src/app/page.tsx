@@ -25,6 +25,10 @@ import { HeroIllustration } from "@/components/marketing/HeroIllustration";
 import { MarketingFooter } from "@/components/marketing/MarketingFooter";
 import { MarketingNavbar } from "@/components/marketing/MarketingNavbar";
 import { ProductShowcase } from "@/components/marketing/ProductShowcase";
+import {
+  HashScrollHandler,
+  SectionAnchorLink,
+} from "@/components/marketing/SectionAnchorLink";
 
 export const metadata: Metadata = {
   title: {
@@ -181,6 +185,7 @@ const SOLUTIONS = [
 export default function MarketingHomePage() {
   return (
     <div className="min-h-dvh bg-[var(--cw-canvas)] text-[var(--cw-ink)]">
+      <HashScrollHandler />
       <MarketingNavbar />
 
       <main>
@@ -215,20 +220,20 @@ export default function MarketingHomePage() {
               </p>
 
               <div className="cw-page-enter mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
-                <Link
+                <SectionAnchorLink
                   href="/#book-demo"
                   className="cw-btn-gradient inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl px-7 text-sm font-semibold sm:w-auto"
                 >
                   <span>Book a Demo</span>
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </Link>
+                </SectionAnchorLink>
 
-                <Link
+                <SectionAnchorLink
                   href="/#showcase"
                   className="inline-flex h-12 w-full items-center justify-center rounded-xl border border-[var(--cw-border-strong)] bg-[var(--cw-surface)] px-7 text-sm font-semibold text-[var(--cw-ink)] shadow-2xs transition-colors hover:bg-[var(--cw-surface-subtle)] sm:w-auto"
                 >
                   Explore the Platform
-                </Link>
+                </SectionAnchorLink>
               </div>
             </div>
 
@@ -289,7 +294,8 @@ export default function MarketingHomePage() {
         {/* D. PRODUCT FEATURES */}
         <section
           id="features"
-          className="scroll-mt-20 border-y border-[var(--cw-border)] bg-[var(--cw-surface)] py-16 sm:py-24"
+          tabIndex={-1}
+          className="scroll-mt-20 border-y border-[var(--cw-border)] bg-[var(--cw-surface)] py-16 focus:outline-none sm:py-24"
         >
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div className="mx-auto max-w-2xl text-center">
@@ -349,12 +355,12 @@ export default function MarketingHomePage() {
                     integrations. Only features listed above are currently live.
                   </p>
                 </div>
-                <Link
+                <SectionAnchorLink
                   href="/#book-demo"
                   className="inline-flex h-10 shrink-0 items-center justify-center rounded-xl border border-[var(--cw-border-strong)] bg-[var(--cw-surface)] px-4 text-xs font-semibold text-[var(--cw-ink)] transition-colors hover:bg-[var(--cw-surface-subtle)]"
                 >
                   Discuss upcoming workflows
-                </Link>
+                </SectionAnchorLink>
               </div>
             </div>
           </div>
@@ -363,8 +369,9 @@ export default function MarketingHomePage() {
         {/* E. HOW IT WORKS */}
         <section
           id="how-it-works"
+          tabIndex={-1}
           style={{ backgroundImage: "var(--cw-grad-navy-depth)" }}
-          className="scroll-mt-20 relative overflow-hidden py-16 text-white sm:py-24"
+          className="scroll-mt-20 relative overflow-hidden py-16 text-white focus:outline-none sm:py-24"
         >
           <div
             aria-hidden="true"
@@ -415,7 +422,8 @@ export default function MarketingHomePage() {
         {/* F. SOLUTIONS */}
         <section
           id="solutions"
-          className="scroll-mt-20 py-16 sm:py-24"
+          tabIndex={-1}
+          className="scroll-mt-20 py-16 focus:outline-none sm:py-24"
         >
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
@@ -472,7 +480,8 @@ export default function MarketingHomePage() {
         {/* G. PRODUCT SHOWCASE */}
         <section
           id="showcase"
-          className="scroll-mt-20 border-y border-[var(--cw-border)] bg-[var(--cw-surface)] py-16 sm:py-24"
+          tabIndex={-1}
+          className="scroll-mt-20 border-y border-[var(--cw-border)] bg-[var(--cw-surface)] py-16 focus:outline-none sm:py-24"
         >
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div className="mx-auto max-w-2xl text-center">
@@ -498,7 +507,8 @@ export default function MarketingHomePage() {
         {/* H. FINAL CTA & CONTACT / DEMO REQUEST */}
         <section
           id="book-demo"
-          className="scroll-mt-20 py-16 sm:py-24"
+          tabIndex={-1}
+          className="scroll-mt-20 py-16 focus:outline-none sm:py-24"
         >
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div className="grid gap-10 lg:grid-cols-12 lg:items-start">

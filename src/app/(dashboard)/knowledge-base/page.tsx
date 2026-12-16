@@ -4,7 +4,12 @@ import { KnowledgeBaseClient } from "@/components/knowledge-base/KnowledgeBaseCl
 import { PageSkeleton } from "@/components/ui/Skeletons";
 import { PageHeader } from "@/components/ui/StateBlocks";
 import { StatusBadge } from "@/components/ui/StatusBadge";
-import { getWorkspaceContext } from "@/lib/auth/workspace";
+import {
+  canManageBusinessSettings,
+  getWorkspaceContext,
+} from "@/lib/auth/workspace";
+import { getAiAssistantConfigData } from "@/lib/data/dashboard";
+import { parseAiInstructionsWithKnowledgeBase } from "@/lib/knowledge-base";
 
 export const metadata: Metadata = {
   title: "Knowledge Base",
@@ -17,19 +22,28 @@ async function KnowledgeBaseContent() {
 
   const businessName =
     active.client?.business_name?.trim() || active.clientId;
-  const hasAiInstructions = Boolean(active.client?.hasAiInstructions);
+  const canEdit = canManageBusinessSettings(active.role);
+  const { aiInstructions, error } = await getAiAssistantConfigData(
+    active.clientId,
+  );
+  const parsed = parseAiInstructionsWithKnowledgeBase(aiInstructions);
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Knowledge Base"
-        description="Structured foundation for FAQs, website sources, PDF documents, and product catalogs."
-        badge={<StatusBadge label="Preview" tone="info" />}
+        description="Maintain your business FAQs, operating details, and offerings used by your WhatsApp AI assistant."
+        badge={<StatusBadge label="Live Sync" tone="success" />}
       />
 
       <KnowledgeBaseClient
+        key={active.clientId}
+        clientId={active.clientId}
         businessName={businessName}
-        hasAiInstructions={hasAiInstructions}
+        canEdit={canEdit}
+        initialKnowledgeBase={parsed.knowledgeBase}
+        coreInstructionsLength={parsed.coreInstructions.length}
+        loadError={error}
       />
     </div>
   );

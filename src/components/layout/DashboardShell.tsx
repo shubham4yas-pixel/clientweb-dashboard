@@ -11,10 +11,15 @@ import { TopNavbar } from "./TopNavbar";
 
 interface DashboardShellProps {
   workspace: WorkspaceContext;
+  canViewPlatformLeads?: boolean;
   children: ReactNode;
 }
 
-export function DashboardShell({ workspace, children }: DashboardShellProps) {
+export function DashboardShell({
+  workspace,
+  canViewPlatformLeads = false,
+  children,
+}: DashboardShellProps) {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -41,7 +46,10 @@ export function DashboardShell({ workspace, children }: DashboardShellProps) {
 
       {/* Desktop persistent sidebar */}
       <aside className="hidden w-64 shrink-0 border-r border-white/10 lg:sticky lg:top-0 lg:block lg:h-dvh">
-        <SidebarNav activeMembership={workspace.activeMembership} />
+        <SidebarNav
+          activeMembership={workspace.activeMembership}
+          canViewPlatformLeads={canViewPlatformLeads}
+        />
       </aside>
 
       {/* Mobile navigation drawer using native modal <dialog> */}
@@ -68,6 +76,7 @@ export function DashboardShell({ workspace, children }: DashboardShellProps) {
           </button>
           <SidebarNav
             activeMembership={workspace.activeMembership}
+            canViewPlatformLeads={canViewPlatformLeads}
             onNavigate={() => setMobileOpen(false)}
           />
         </div>

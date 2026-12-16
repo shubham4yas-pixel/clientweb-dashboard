@@ -8,16 +8,25 @@ import { sanitizeRelativePath } from "@/lib/security/redirect";
 import type { Database } from "@/types/database";
 import { getSupabaseEnv } from "./env";
 
-const PUBLIC_PATHS = ["/login", "/auth/callback", "/auth/error"];
+const PUBLIC_PREFIXES = [
+  "/login",
+  "/auth/callback",
+  "/auth/error",
+  "/contact",
+  "/api/demo-request",
+  "/opengraph-image",
+  "/twitter-image",
+];
 
 function isPublicPath(pathname: string): boolean {
-  return PUBLIC_PATHS.some(
+  if (pathname === "/") return true;
+  return PUBLIC_PREFIXES.some(
     (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
   );
 }
 
 function getSafeNextPath(pathname: string, search: string): string | null {
-  if (pathname === "/" || isPublicPath(pathname)) {
+  if (isPublicPath(pathname)) {
     return null;
   }
   const safe = sanitizeRelativePath(`${pathname}${search}`, "");
@@ -42,6 +51,15 @@ function redirectWithCookies(
 export async function updateSessionAndProtectRoutes(request: NextRequest) {
   const { url, anonKey, isConfigured } = getSupabaseEnv();
   const { pathname, search } = request.nextUrl;
+
+  if (
+    pathname === "/" ||
+    pathname === "/contact" ||
+    pathname.startsWith("/contact/") ||
+    pathname === "/api/demo-request"
+  ) {
+    return NextResponse.next({ request });
+  }
 
   if (!isConfigured) {
     if (!isPublicPath(pathname)) {
@@ -93,7 +111,7 @@ export async function updateSessionAndProtectRoutes(request: NextRequest) {
   const isNavigationRequest =
     request.method === "GET" || request.method === "HEAD";
 
-  if (user && isNavigationRequest && (pathname === "/login" || pathname === "/")) {
+  if (user && isNavigationRequest && pathname === "/login") {
     return redirectWithCookies(
       new URL("/overview", request.url),
       supabaseResponse,

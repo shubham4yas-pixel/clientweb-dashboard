@@ -2,6 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { canManageBusinessSettings } from "@/lib/auth/workspace";
+import {
+  AI_INSTRUCTIONS_MAX_CHARS,
+  composeAiInstructions,
+  parseAiInstructionsWithKnowledgeBase,
+} from "@/lib/knowledge-base";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 export interface UpdateAiAssistantInput {
@@ -19,7 +24,9 @@ export interface UpdateAiAssistantResult {
 }
 
 function revalidateAssistantRoutes() {
+  revalidatePath("/", "layout");
   revalidatePath("/ai-assistant");
+  revalidatePath("/knowledge-base");
   revalidatePath("/overview");
   revalidatePath("/business-settings");
 }
@@ -148,7 +155,22 @@ export async function updateAiAssistantAction(
     };
   }
 
-  const nextInstructions = aiInstructions.length > 0 ? aiInstructions : null;
+  const { knowledgeBase: existingKnowledgeBase } =
+    parseAiInstructionsWithKnowledgeBase(previousClient.ai_instructions);
+  const composed = composeAiInstructions(
+    aiInstructions,
+    existingKnowledgeBase,
+  );
+
+  if (composed.exceedsLimit) {
+    return {
+      ok: false,
+      message: `Combined instructions and Knowledge Base (${composed.totalLength.toLocaleString("en-US")} chars) exceed the ${AI_INSTRUCTIONS_MAX_CHARS.toLocaleString("en-US")}-character limit. Please shorten your instructions or Knowledge Base entries.`,
+    };
+  }
+
+  const nextInstructions =
+    composed.combined.length > 0 ? composed.combined : null;
 
   const { data: updatedClient, error: clientUpdateError } = await supabase
     .from("clients")

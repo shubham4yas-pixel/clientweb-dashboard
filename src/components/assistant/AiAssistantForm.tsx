@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition, type FormEvent } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
@@ -21,6 +22,8 @@ interface AiAssistantFormProps {
   businessName: string;
   canEdit: boolean;
   initialAiInstructions: string;
+  kbSectionLength?: number;
+  kbEntryCount?: number;
   initialBusinessType: string;
   initialResponseScope: string;
   initialFallbackMessage: string;
@@ -41,6 +44,8 @@ export function AiAssistantForm({
   businessName,
   canEdit,
   initialAiInstructions,
+  kbSectionLength = 0,
+  kbEntryCount = 0,
   initialBusinessType,
   initialResponseScope,
   initialFallbackMessage,
@@ -225,7 +230,11 @@ export function AiAssistantForm({
                   Assistant instructions
                 </label>
                 <span className="text-xs text-[var(--cw-muted)] tabular-nums">
-                  {aiInstructions.length.toLocaleString("en-US")} / 10,000
+                  {aiInstructions.length.toLocaleString("en-US")}
+                  {kbSectionLength > 0
+                    ? ` (+${kbSectionLength.toLocaleString("en-US")} KB)`
+                    : ""}{" "}
+                  / 10,000
                 </span>
               </div>
               <p
@@ -432,6 +441,22 @@ export function AiAssistantForm({
                   {aiInstructions.trim()
                     ? `${aiInstructions.trim().length.toLocaleString("en-US")} characters configured`
                     : "No instructions added"}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[var(--cw-muted)]">Knowledge Base</dt>
+                <dd className="mt-0.5 flex items-center justify-between gap-2 font-medium text-[var(--cw-ink)]">
+                  <span>
+                    {kbEntryCount > 0
+                      ? `${kbEntryCount} ${kbEntryCount === 1 ? "entry" : "entries"} synced`
+                      : "None added"}
+                  </span>
+                  <Link
+                    href="/knowledge-base"
+                    className="text-xs font-semibold text-blue-600 hover:underline dark:text-blue-400"
+                  >
+                    Manage
+                  </Link>
                 </dd>
               </div>
               <div>

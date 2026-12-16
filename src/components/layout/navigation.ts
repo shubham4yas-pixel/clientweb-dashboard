@@ -3,6 +3,7 @@ import {
   BookOpen,
   Bot,
   Building2,
+  Inbox,
   LayoutDashboard,
   MessageSquare,
   Smartphone,
@@ -15,6 +16,7 @@ export interface NavItem {
   href: string;
   icon: LucideIcon;
   group: "Operations" | "Automation" | "Administration";
+  platformAdminOnly?: boolean;
 }
 
 export const DASHBOARD_NAV_ITEMS: NavItem[] = [
@@ -53,6 +55,13 @@ export const DASHBOARD_NAV_ITEMS: NavItem[] = [
     href: "/whatsapp",
     icon: Smartphone,
     group: "Automation",
+  },
+  {
+    label: "Leads",
+    href: "/leads",
+    icon: Inbox,
+    group: "Administration",
+    platformAdminOnly: true,
   },
   {
     label: "Business Settings",

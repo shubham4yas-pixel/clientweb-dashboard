@@ -1,0 +1,56 @@
+# ClientWeb WhatsApp AI Worker — Wrangler Configuration
+# Location: docs/cloudflare-worker-audit/wrangler.toml
+#
+# IMPORTANT:
+#   - Do NOT deploy or connect the queue consumer until:
+#       1) migrations/001_queue_job_claiming.sql has been executed in Supabase,
+#       2) clientweb-message-dlq queue exists in Cloudflare, and
+#       3) staging/canary tests succeed.
+#   - Never store secret values in this file. Manage secrets exclusively via
+#     Cloudflare Dashboard or `wrangler secret put <NAME>`.
+
+name = "fancy-scene-bd4d"
+main = "worker-queue.js"
+compatibility_date = "2026-12-01"
+
+[observability]
+enabled = true
+
+# Non-secret runtime configuration
+[vars]
+QUEUE_MAX_RETRIES = "5"
+JOB_LEASE_SECONDS = "90"
+SUPABASE_TIMEOUT_MS = "8000"
+GROQ_MEMORY_TIMEOUT_MS = "6000"
+GROQ_REPLY_TIMEOUT_MS = "18000"
+META_TIMEOUT_MS = "10000"
+
+# Queue Producer Bindings
+# MESSAGE_QUEUE is already bound to clientweb-message-queue in Cloudflare.
+[[queues.producers]]
+binding = "MESSAGE_QUEUE"
+queue = "clientweb-message-queue"
+
+# Optional immediate Dead-Letter Queue producer binding so non-retryable
+# validation/auth failures route directly to clientweb-message-dlq without
+# consuming retry attempts.
+[[queues.producers]]
+binding = "MESSAGE_DLQ"
+queue = "clientweb-message-dlq"
+
+# Queue Consumer Binding (connect only AFTER SQL migration + DLQ creation)
+[[queues.consumers]]
+queue = "clientweb-message-queue"
+max_batch_size = 10
+max_batch_timeout = 5
+max_retries = 5
+max_concurrency = 5
+dead_letter_queue = "clientweb-message-dlq"
+
+# Required Cloudflare Secrets / Protected Variables (names only — never commit values):
+# - SUPABASE_URL          (Existing Supabase project URL)
+# - SUPABASE_SECRET_KEY   (Supabase service_role / sb_secret_... key; Worker-only)
+# - META_APP_SECRET       (Meta App Secret for X-Hub-Signature-256 HMAC verification)
+# - WHATSAPP_VERIFY_TOKEN (Meta webhook GET verification token)
+# - WHATSAPP_ACCESS_TOKEN (Meta WhatsApp Cloud API bearer token)
+# - GROQ_API_KEY          (Groq API bearer key)

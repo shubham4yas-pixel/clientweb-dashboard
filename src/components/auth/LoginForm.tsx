@@ -194,7 +194,7 @@ export function LoginForm({
           </div>
 
           <div>
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <label
                 htmlFor="password"
                 className="block text-sm font-medium text-[var(--cw-ink)]"
@@ -208,7 +208,7 @@ export function LoginForm({
                   setErrorMessage(null);
                   setStatusMessage(null);
                 }}
-                className="text-xs font-medium text-blue-600 transition-colors hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300"
+                className="shrink-0 text-xs font-medium text-blue-600 transition-colors hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300"
               >
                 Forgot password?
               </button>

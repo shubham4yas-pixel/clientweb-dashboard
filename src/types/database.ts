@@ -58,6 +58,39 @@ export type BusinessUserRecord = {
   created_at: string;
 };
 
+export type PlatformAdminRecord = {
+  user_id: string;
+  notes: string | null;
+  created_at: string;
+};
+
+export type DemoLeadNotificationStatus =
+  | "pending"
+  | "sent"
+  | "failed"
+  | "not_configured";
+
+export type DemoLeadStatus = "new" | "contacted" | "archived";
+
+export type DemoLeadRecord = {
+  id: string;
+  reference_id: string;
+  name: string;
+  business_name: string;
+  work_email: string;
+  whatsapp_number: string | null;
+  business_type: string;
+  automation_goal: string;
+  notification_status: DemoLeadNotificationStatus;
+  notification_attempts: number;
+  notification_error: string | null;
+  notification_sent_at: string | null;
+  email_provider_id: string | null;
+  lead_status: DemoLeadStatus;
+  created_at: string;
+  updated_at: string;
+};
+
 export type Database = {
   public: {
     Tables: {
@@ -99,9 +132,33 @@ export type Database = {
         Update: Partial<Omit<BusinessUserRecord, "id" | "created_at">>;
         Relationships: [];
       };
+      demo_leads: {
+        Row: DemoLeadRecord;
+        Insert: Partial<DemoLeadRecord> & {
+          reference_id: string;
+          name: string;
+          business_name: string;
+          work_email: string;
+          business_type: string;
+          automation_goal: string;
+        };
+        Update: Partial<Omit<DemoLeadRecord, "id" | "reference_id" | "created_at">>;
+        Relationships: [];
+      };
+      platform_admins: {
+        Row: PlatformAdminRecord;
+        Insert: Partial<PlatformAdminRecord> & { user_id: string };
+        Update: Partial<Omit<PlatformAdminRecord, "user_id" | "created_at">>;
+        Relationships: [];
+      };
     };
     Views: Record<string, never>;
-    Functions: Record<string, never>;
+    Functions: {
+      is_platform_lead_admin: {
+        Args: Record<PropertyKey, never>;
+        Returns: boolean;
+      };
+    };
     Enums: Record<string, never>;
     CompositeTypes: Record<string, never>;
   };

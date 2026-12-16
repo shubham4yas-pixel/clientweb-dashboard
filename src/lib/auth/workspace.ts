@@ -5,9 +5,12 @@ import { connection } from "next/server";
 import { resolveUserDisplayName } from "@/lib/formatters";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getSupabaseEnv } from "@/lib/supabase/env";
-import { ACTIVE_BUSINESS_COOKIE } from "./constants";
+import {
+  ACTIVE_BUSINESS_COOKIE,
+  canManageBusinessSettings,
+} from "./constants";
 
-export { ACTIVE_BUSINESS_COOKIE };
+export { ACTIVE_BUSINESS_COOKIE, canManageBusinessSettings };
 
 export interface AuthenticatedUserSummary {
   id: string;
@@ -159,11 +162,3 @@ export const getWorkspaceContext = cache(async (): Promise<WorkspaceContext> => 
     membershipError: null,
   };
 });
-
-/**
- * Checks whether the current business membership role grants administrative writes.
- */
-export function canManageBusinessSettings(role: string | null | undefined): boolean {
-  const normalized = (role ?? "").trim().toLowerCase();
-  return normalized === "owner" || normalized === "admin";
-}

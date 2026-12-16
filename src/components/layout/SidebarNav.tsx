@@ -10,11 +10,13 @@ import { DASHBOARD_NAV_ITEMS, NAV_GROUPS } from "./navigation";
 
 interface SidebarNavProps {
   activeMembership: WorkspaceMembership | null;
+  canViewPlatformLeads?: boolean;
   onNavigate?: () => void;
 }
 
 export function SidebarNav({
   activeMembership,
+  canViewPlatformLeads = false,
   onNavigate,
 }: SidebarNavProps) {
   const pathname = usePathname();
@@ -33,7 +35,7 @@ export function SidebarNav({
           onClick={onNavigate}
           className="rounded-xl transition-opacity hover:opacity-90 focus-visible:outline-blue-400"
         >
-          <BrandLogo variant="light" />
+          <BrandLogo variant="light" showSubtitle />
         </Link>
       </div>
 
@@ -60,8 +62,8 @@ export function SidebarNav({
         <div className="space-y-5">
           {NAV_GROUPS.map((group) => {
             const items = DASHBOARD_NAV_ITEMS.filter(
-              (item) => item.group === group,
-            );
+              (item) => !item.platformAdminOnly || canViewPlatformLeads,
+            ).filter((item) => item.group === group);
             return (
               <div key={group}>
                 <div className="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400/85">

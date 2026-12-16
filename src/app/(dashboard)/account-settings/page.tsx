@@ -16,7 +16,7 @@ async function AccountSettingsContent() {
     <div className="space-y-6">
       <PageHeader
         title="Account Settings"
-        description="View your authenticated Supabase account profile, manage your password, and switch authorized business workspaces."
+        description="Manage your profile details, theme preference, password security, and business workspaces."
       />
 
       <AccountSettingsClient

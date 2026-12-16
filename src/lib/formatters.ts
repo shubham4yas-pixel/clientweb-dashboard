@@ -31,11 +31,73 @@ export function normalizeMessageRole(
 export function formatWhatsAppNumber(waId: string): string {
   const trimmed = waId.trim();
   if (!trimmed) return "Unknown";
+
+  const digits = trimmed.replace(/\D/g, "");
+  if (/^\+?\d{7,15}$/.test(trimmed) && digits.length >= 10) {
+    // Group common E.164 country codes (e.g., +91 98765 43210 or +1 555 123 4567) for readability.
+    if (digits.length === 11 && digits.startsWith("1")) {
+      return `+1 ${digits.slice(1, 4)} ${digits.slice(4, 7)} ${digits.slice(7)}`;
+    }
+    if (digits.length === 12) {
+      return `+${digits.slice(0, 2)} ${digits.slice(2, 7)} ${digits.slice(7)}`;
+    }
+    return `+${digits}`;
+  }
+
   if (trimmed.startsWith("+")) return trimmed;
   if (/^\d{7,15}$/.test(trimmed)) {
     return `+${trimmed}`;
   }
   return trimmed;
+}
+
+/**
+ * Resolves a human-friendly display name from Supabase Auth `user_metadata`
+ * with a clean fallback derived from the email address (never hardcoded).
+ */
+export function resolveUserDisplayName(
+  userMetadata: Record<string, unknown> | null | undefined,
+  email: string | null | undefined,
+): string {
+  const readString = (key: string): string => {
+    const val = userMetadata?.[key];
+    return typeof val === "string" ? val.trim() : "";
+  };
+
+  const fullName =
+    readString("full_name") ||
+    readString("name") ||
+    readString("display_name");
+  if (fullName) {
+    return fullName;
+  }
+
+  const combinedParts = [readString("first_name"), readString("last_name")]
+    .filter(Boolean)
+    .join(" ");
+  if (combinedParts) {
+    return combinedParts;
+  }
+
+  const preferred = readString("preferred_username") || readString("user_name");
+  if (preferred) {
+    return preferred;
+  }
+
+  const localPart = (email ?? "").split("@")[0]?.trim() ?? "";
+  if (localPart) {
+    const words = localPart
+      .replace(/[._-]+/g, " ")
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean)
+      .map((part) => part.charAt(0).toUpperCase() + part.slice(1));
+    if (words.length > 0) {
+      return words.join(" ");
+    }
+  }
+
+  return "Account User";
 }
 
 export function formatRoleLabel(role: string | null | undefined): string {

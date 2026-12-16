@@ -29,8 +29,8 @@ async function ConversationsContent({
     <div className="space-y-5">
       <PageHeader
         title="Conversations"
-        description="Inspect customer WhatsApp threads and AI assistant responses scoped to your active business."
-        badge={<StatusBadge label="Read-only v1" tone="info" />}
+        description="Browse customer WhatsApp threads, saved context, and AI assistant replies for your workspace."
+        badge={<StatusBadge label="Read-only" tone="info" />}
       />
 
       <ConversationsClient

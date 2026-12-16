@@ -2,6 +2,7 @@ import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
+import { resolveUserDisplayName } from "@/lib/formatters";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getSupabaseEnv } from "@/lib/supabase/env";
 import { ACTIVE_BUSINESS_COOKIE } from "./constants";
@@ -11,6 +12,7 @@ export { ACTIVE_BUSINESS_COOKIE };
 export interface AuthenticatedUserSummary {
   id: string;
   email: string | null;
+  displayName: string;
   createdAt: string | null;
   lastSignInAt: string | null;
   emailConfirmedAt: string | null;
@@ -70,6 +72,7 @@ export const getWorkspaceContext = cache(async (): Promise<WorkspaceContext> => 
   const userSummary: AuthenticatedUserSummary = {
     id: user.id,
     email: user.email ?? null,
+    displayName: resolveUserDisplayName(user.user_metadata, user.email),
     createdAt: user.created_at ?? null,
     lastSignInAt: user.last_sign_in_at ?? null,
     emailConfirmedAt: user.email_confirmed_at ?? null,

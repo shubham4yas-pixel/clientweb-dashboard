@@ -108,7 +108,7 @@ export function CustomersClient({
         <EmptyState
           icon={Users}
           title="No customers found yet"
-          description="Customers are populated automatically from distinct WhatsApp IDs in your business message records, enriched with saved customer memory."
+          description="Customers appear automatically once people message your connected WhatsApp number, enriched with any saved profile notes."
         />
       </Card>
     );
@@ -119,10 +119,10 @@ export function CustomersClient({
       {isTruncated ? (
         <div
           role="status"
-          className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-950"
+          className="flex items-start gap-2.5 rounded-2xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-950 dark:border-amber-400/25 dark:bg-amber-500/12 dark:text-amber-200"
         >
           <AlertTriangle
-            className="mt-0.5 h-4 w-4 shrink-0 text-amber-700"
+            className="mt-0.5 h-4 w-4 shrink-0 text-amber-700 dark:text-amber-300"
             aria-hidden="true"
           />
           <span>
@@ -145,7 +145,7 @@ export function CustomersClient({
             </label>
             <div className="relative">
               <Search
-                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--cw-muted)]"
                 aria-hidden="true"
               />
               <input
@@ -154,7 +154,7 @@ export function CustomersClient({
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder="Search name, number, or preferences…"
-                className="min-h-10 w-full rounded-lg border border-slate-200 bg-slate-50/70 py-2 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:bg-white focus:outline-none"
+                className="min-h-10 w-full rounded-xl border border-[var(--cw-border)] bg-[var(--cw-surface-subtle)]/75 py-2 pl-9 pr-3 text-sm text-[var(--cw-ink)] placeholder:text-[var(--cw-muted)] focus:border-[var(--cw-accent)] focus:bg-[var(--cw-surface)] focus:outline-none"
               />
             </div>
           </search>
@@ -164,10 +164,10 @@ export function CustomersClient({
               type="button"
               onClick={() => setFilterMode("all")}
               aria-pressed={filterMode === "all"}
-              className={`min-h-9 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
+              className={`min-h-9 rounded-xl border px-3.5 py-1.5 text-xs font-medium transition-all duration-150 ${
                 filterMode === "all"
-                  ? "border-[#0B1528] bg-[#0B1528] text-white"
-                  : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                  ? "cw-btn-gradient border-transparent text-white"
+                  : "border-[var(--cw-border)] bg-[var(--cw-surface)] text-[var(--cw-ink-secondary)] hover:bg-[var(--cw-surface-subtle)] hover:text-[var(--cw-ink)]"
               }`}
             >
               All ({customers.length})
@@ -176,10 +176,10 @@ export function CustomersClient({
               type="button"
               onClick={() => setFilterMode("with_memory")}
               aria-pressed={filterMode === "with_memory"}
-              className={`min-h-9 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
+              className={`min-h-9 rounded-xl border px-3.5 py-1.5 text-xs font-medium transition-all duration-150 ${
                 filterMode === "with_memory"
-                  ? "border-blue-600 bg-blue-600 text-white"
-                  : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                  ? "cw-btn-gradient border-transparent text-white"
+                  : "border-[var(--cw-border)] bg-[var(--cw-surface)] text-[var(--cw-ink-secondary)] hover:bg-[var(--cw-surface-subtle)] hover:text-[var(--cw-ink)]"
               }`}
             >
               With Memory ({withMemoryCount})
@@ -187,17 +187,12 @@ export function CustomersClient({
           </div>
         </div>
         {memoryOnlyCount > 0 ? (
-          <p className="mt-3 text-xs text-slate-500">
-            Note: {memoryOnlyCount} additional{" "}
-            {memoryOnlyCount === 1 ? "entry exists" : "entries exist"} in{" "}
-            <code className="rounded bg-slate-100 px-1 py-0.5 font-mono text-[11px]">
-              customer_memory
-            </code>{" "}
-            without message rows in{" "}
-            <code className="rounded bg-slate-100 px-1 py-0.5 font-mono text-[11px]">
-              whatsapp_messages
-            </code>
-            .
+          <p className="mt-3 text-xs text-[var(--cw-muted)]">
+            {memoryOnlyCount} additional{" "}
+            {memoryOnlyCount === 1
+              ? "customer note exists"
+              : "customer notes exist"}{" "}
+            for contacts without recorded message history yet.
           </p>
         ) : null}
       </Card>
@@ -221,7 +216,7 @@ export function CustomersClient({
                   WhatsApp customers and saved memory preferences
                 </caption>
                 <thead>
-                  <tr className="border-b border-slate-200 bg-slate-50/90 text-xs font-semibold uppercase tracking-wider text-slate-600">
+                  <tr className="border-b border-[var(--cw-border)] bg-[var(--cw-surface-subtle)]/75 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--cw-muted)]">
                     <th scope="col" className="px-5 py-3.5">
                       Customer
                     </th>
@@ -239,7 +234,7 @@ export function CustomersClient({
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-[var(--cw-border)]">
                   {filtered.map((customer) => {
                     const displayTitle =
                       customer.customerName ||
@@ -252,22 +247,25 @@ export function CustomersClient({
                     return (
                       <tr
                         key={customer.waId}
-                        className="transition-colors hover:bg-slate-50/70"
+                        className="transition-colors hover:bg-[var(--cw-surface-subtle)]/65"
                       >
                         <td className="px-5 py-4 align-top">
                           <div className="flex items-center gap-3">
-                            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-semibold text-slate-700">
+                            <span
+                              style={{ backgroundImage: "var(--cw-grad-hero-wash)" }}
+                              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[var(--cw-border)] bg-[var(--cw-surface-subtle)] text-xs font-semibold text-blue-700 dark:text-blue-300"
+                            >
                               {getInitials(displayTitle)}
                             </span>
                             <div className="min-w-0">
-                              <p className="font-semibold text-slate-900">
+                              <p className="font-semibold text-[var(--cw-ink)]">
                                 {customer.customerName || (
-                                  <span className="font-normal text-slate-500">
-                                    Unknown name
+                                  <span className="font-normal text-[var(--cw-muted)]">
+                                    Unnamed contact
                                   </span>
                                 )}
                               </p>
-                              <p className="text-xs text-slate-500 tabular-nums">
+                              <p className="text-xs text-[var(--cw-muted)] tabular-nums">
                                 {customer.messageCount}{" "}
                                 {customer.messageCount === 1
                                   ? "message"
@@ -281,7 +279,7 @@ export function CustomersClient({
 
                         <td className="px-5 py-4 align-top">
                           <div className="flex items-center gap-1.5">
-                            <span className="font-mono text-xs font-medium text-slate-800">
+                            <span className="font-mono text-xs font-medium text-[var(--cw-ink-secondary)]">
                               {formatWhatsAppNumber(customer.waId)}
                             </span>
                             <CopyButton
@@ -297,33 +295,33 @@ export function CustomersClient({
                               {customer.preferences.slice(0, 3).map((pref) => (
                                 <span
                                   key={pref}
-                                  className="inline-flex items-center rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-900"
+                                  className="inline-flex items-center rounded-full border border-blue-200/80 bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-900 dark:border-blue-400/25 dark:bg-blue-500/15 dark:text-blue-200"
                                 >
                                   {pref}
                                 </span>
                               ))}
                               {customer.preferences.length > 3 ? (
-                                <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-100 px-2 py-0.5 text-xs text-slate-600">
+                                <span className="inline-flex items-center rounded-full border border-[var(--cw-border)] bg-[var(--cw-surface-subtle)] px-2 py-0.5 text-xs text-[var(--cw-muted)]">
                                   +{customer.preferences.length - 3} more
                                 </span>
                               ) : null}
                             </div>
                           ) : customer.summary ? (
-                            <p className="line-clamp-2 text-xs text-slate-600">
+                            <p className="line-clamp-2 text-xs text-[var(--cw-ink-secondary)]">
                               {customer.summary}
                             </p>
                           ) : (
-                            <span className="text-xs text-slate-400">
+                            <span className="text-xs text-[var(--cw-muted)]">
                               No preferences saved
                             </span>
                           )}
                         </td>
 
                         <td className="px-5 py-4 align-top">
-                          <p className="text-xs font-medium text-slate-800">
+                          <p className="text-xs font-medium text-[var(--cw-ink)]">
                             <RelativeTime iso={customer.lastInteraction} />
                           </p>
-                          <p className="mt-0.5 text-[11px] text-slate-500">
+                          <p className="mt-0.5 text-[11px] text-[var(--cw-muted)]">
                             {formatDateTime(customer.lastInteraction)}
                           </p>
                         </td>
@@ -334,18 +332,18 @@ export function CustomersClient({
                               <button
                                 type="button"
                                 onClick={() => setSelectedCustomer(customer)}
-                                className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                                className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-[var(--cw-border)] bg-[var(--cw-surface)] px-2.5 py-1 text-xs font-medium text-[var(--cw-ink-secondary)] transition-colors hover:bg-[var(--cw-surface-subtle)] hover:text-[var(--cw-ink)]"
                               >
                                 <Brain
-                                  className="h-3.5 w-3.5 text-blue-600"
+                                  className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400"
                                   aria-hidden="true"
                                 />
-                                <span>Memory</span>
+                                <span>Profile</span>
                               </button>
                             ) : null}
                             <Link
                               href={`/conversations?wa_id=${encodeURIComponent(customer.waId)}`}
-                              className="inline-flex min-h-8 items-center gap-1 rounded-lg bg-[#0B1528] px-2.5 py-1 text-xs font-medium text-white hover:bg-[#172b4d]"
+                              className="cw-btn-gradient inline-flex min-h-8 items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium"
                             >
                               <span>Thread</span>
                               <ArrowUpRight
@@ -374,18 +372,21 @@ export function CustomersClient({
                 customer.metadataEntries.length > 0;
 
               return (
-                <Card key={customer.waId} className="p-4">
+                <Card key={customer.waId} interactive className="p-4">
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex min-w-0 items-center gap-3">
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-semibold text-slate-700">
+                      <span
+                        style={{ backgroundImage: "var(--cw-grad-hero-wash)" }}
+                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--cw-border)] bg-[var(--cw-surface-subtle)] text-xs font-semibold text-blue-700 dark:text-blue-300"
+                      >
                         {getInitials(displayTitle)}
                       </span>
                       <div className="min-w-0">
-                        <p className="truncate text-sm font-semibold text-slate-900">
-                          {customer.customerName || "Unknown name"}
+                        <p className="truncate text-sm font-semibold text-[var(--cw-ink)]">
+                          {customer.customerName || "Unnamed contact"}
                         </p>
                         <div className="mt-0.5 flex items-center gap-1.5">
-                          <span className="truncate font-mono text-xs text-slate-600">
+                          <span className="truncate font-mono text-xs text-[var(--cw-muted)]">
                             {formatWhatsAppNumber(customer.waId)}
                           </span>
                           <CopyButton
@@ -395,13 +396,13 @@ export function CustomersClient({
                         </div>
                       </div>
                     </div>
-                    <span className="shrink-0 text-xs text-slate-500">
+                    <span className="shrink-0 text-xs text-[var(--cw-muted)]">
                       <RelativeTime iso={customer.lastInteraction} />
                     </span>
                   </div>
 
-                  <div className="mt-3 border-t border-slate-100 pt-3">
-                    <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                  <div className="mt-3 border-t border-[var(--cw-border)] pt-3">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--cw-muted)]">
                       Saved Preferences
                     </p>
                     {customer.preferences.length > 0 ? (
@@ -409,25 +410,25 @@ export function CustomersClient({
                         {customer.preferences.map((pref) => (
                           <span
                             key={pref}
-                            className="rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-900"
+                            className="rounded-full border border-blue-200/80 bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-900 dark:border-blue-400/25 dark:bg-blue-500/15 dark:text-blue-200"
                           >
                             {pref}
                           </span>
                         ))}
                       </div>
                     ) : customer.summary ? (
-                      <p className="mt-1 text-xs text-slate-600">
+                      <p className="mt-1 text-xs text-[var(--cw-ink-secondary)]">
                         {customer.summary}
                       </p>
                     ) : (
-                      <p className="mt-1 text-xs text-slate-400">
+                      <p className="mt-1 text-xs text-[var(--cw-muted)]">
                         No preferences saved
                       </p>
                     )}
                   </div>
 
-                  <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-3">
-                    <span className="text-xs text-slate-500 tabular-nums">
+                  <div className="mt-3 flex items-center justify-between gap-2 border-t border-[var(--cw-border)] pt-3">
+                    <span className="text-xs text-[var(--cw-muted)] tabular-nums">
                       {customer.messageCount} messages
                     </span>
                     <div className="flex items-center gap-2">
@@ -435,18 +436,24 @@ export function CustomersClient({
                         <button
                           type="button"
                           onClick={() => setSelectedCustomer(customer)}
-                          className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700"
+                          className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-[var(--cw-border)] bg-[var(--cw-surface)] px-3 py-1.5 text-xs font-medium text-[var(--cw-ink-secondary)]"
                         >
-                          <Brain className="h-3.5 w-3.5 text-blue-600" aria-hidden="true" />
-                          <span>Memory</span>
+                          <Brain
+                            className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400"
+                            aria-hidden="true"
+                          />
+                          <span>Profile</span>
                         </button>
                       ) : null}
                       <Link
                         href={`/conversations?wa_id=${encodeURIComponent(customer.waId)}`}
-                        className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-[#0B1528] px-3 py-1.5 text-xs font-medium text-white"
+                        className="cw-btn-gradient inline-flex min-h-9 items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-medium"
                       >
                         <span>Thread</span>
-                        <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                        <ArrowUpRight
+                          className="h-3.5 w-3.5"
+                          aria-hidden="true"
+                        />
                       </Link>
                     </div>
                   </div>
@@ -457,7 +464,7 @@ export function CustomersClient({
         </>
       )}
 
-      {/* Customer memory detail modal */}
+      {/* Slide-over Customer Profile Drawer */}
       <dialog
         ref={dialogRef}
         aria-labelledby="customer-memory-title"
@@ -467,40 +474,54 @@ export function CustomersClient({
             setSelectedCustomer(null);
           }
         }}
-        className="m-auto w-[min(34rem,calc(100dvw-2rem))] rounded-2xl border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/50"
+        className="cw-drawer-right ml-auto mr-0 my-0 h-dvh max-h-none w-[min(30rem,100dvw)] border-l border-[var(--cw-border)] bg-[var(--cw-surface-elevated)] p-0 text-[var(--cw-ink)] shadow-2xl"
       >
         {selectedCustomer ? (
-          <div className="flex max-h-[85dvh] flex-col">
-            <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-6 py-4">
-              <div>
-                <div className="flex items-center gap-2">
-                  <Sparkles
-                    className="h-4 w-4 text-blue-600"
-                    aria-hidden="true"
-                  />
-                  <h2
-                    id="customer-memory-title"
-                    className="text-base font-semibold text-slate-900"
-                  >
-                    {selectedCustomer.customerName ||
-                      formatWhatsAppNumber(selectedCustomer.waId)}
-                  </h2>
+          <div className="flex h-full flex-col">
+            <div
+              style={{ backgroundImage: "var(--cw-grad-hero-wash)" }}
+              className="flex items-start justify-between gap-3 border-b border-[var(--cw-border)] px-6 py-5"
+            >
+              <div className="flex min-w-0 items-center gap-3">
+                <span
+                  style={{ backgroundImage: "var(--cw-grad-brand)" }}
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-sm font-semibold text-white shadow-xs"
+                >
+                  {getInitials(
+                    selectedCustomer.customerName ||
+                      formatWhatsAppNumber(selectedCustomer.waId),
+                  )}
+                </span>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <Sparkles
+                      className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400"
+                      aria-hidden="true"
+                    />
+                    <h2
+                      id="customer-memory-title"
+                      className="truncate text-base font-semibold text-[var(--cw-ink)]"
+                    >
+                      {selectedCustomer.customerName ||
+                        formatWhatsAppNumber(selectedCustomer.waId)}
+                    </h2>
+                  </div>
+                  <p className="mt-0.5 font-mono text-xs text-[var(--cw-muted)]">
+                    {formatWhatsAppNumber(selectedCustomer.waId)}
+                  </p>
                 </div>
-                <p className="mt-0.5 font-mono text-xs text-slate-500">
-                  {formatWhatsAppNumber(selectedCustomer.waId)}
-                </p>
               </div>
               <button
                 type="button"
                 onClick={() => setSelectedCustomer(null)}
-                aria-label="Close customer memory dialog"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+                aria-label="Close customer profile drawer"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-[var(--cw-muted)] transition-colors hover:bg-[var(--cw-surface-subtle)] hover:text-[var(--cw-ink)]"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
 
-            <div className="scroll-contain scroll-thin space-y-5 overflow-y-auto px-6 py-5 text-sm">
+            <div className="scroll-contain scroll-thin flex-1 space-y-5 overflow-y-auto px-6 py-5 text-sm">
               <div className="flex flex-wrap items-center gap-2">
                 <StatusBadge
                   label={`${selectedCustomer.messageCount} messages`}
@@ -508,7 +529,7 @@ export function CustomersClient({
                 />
                 {selectedCustomer.memoryUpdatedAt ? (
                   <StatusBadge
-                    label={`Memory updated ${formatDateTime(selectedCustomer.memoryUpdatedAt)}`}
+                    label={`Updated ${formatDateTime(selectedCustomer.memoryUpdatedAt)}`}
                     tone="info"
                   />
                 ) : null}
@@ -516,14 +537,14 @@ export function CustomersClient({
 
               {selectedCustomer.preferences.length > 0 ? (
                 <div>
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  <h3 className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--cw-muted)]">
                     Saved Preferences
                   </h3>
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     {selectedCustomer.preferences.map((pref) => (
                       <span
                         key={pref}
-                        className="rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-900"
+                        className="rounded-full border border-blue-200/80 bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-900 dark:border-blue-400/25 dark:bg-blue-500/15 dark:text-blue-200"
                       >
                         {pref}
                       </span>
@@ -532,32 +553,44 @@ export function CustomersClient({
                 </div>
               ) : null}
 
-              {selectedCustomer.rawMemoryText ? (
+              {selectedCustomer.summary ? (
                 <div>
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                    Stored Memory Record
+                  <h3 className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--cw-muted)]">
+                    Assistant Notes
                   </h3>
-                  <pre className="mt-2 overflow-x-auto whitespace-pre-wrap break-words rounded-xl border border-slate-200 bg-slate-50 p-3.5 font-mono text-xs leading-relaxed text-slate-800">
+                  <p className="mt-2 rounded-xl border border-[var(--cw-border)] bg-[var(--cw-surface-subtle)]/75 p-3.5 text-xs leading-relaxed text-[var(--cw-ink-secondary)]">
+                    {selectedCustomer.summary}
+                  </p>
+                </div>
+              ) : null}
+
+              {selectedCustomer.rawMemoryText &&
+              selectedCustomer.rawMemoryText !== selectedCustomer.summary ? (
+                <div>
+                  <h3 className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--cw-muted)]">
+                    Full Saved Memory
+                  </h3>
+                  <p className="mt-2 whitespace-pre-wrap break-words rounded-xl border border-[var(--cw-border)] bg-[var(--cw-surface-subtle)]/75 p-3.5 text-xs leading-relaxed text-[var(--cw-ink-secondary)]">
                     {selectedCustomer.rawMemoryText}
-                  </pre>
+                  </p>
                 </div>
               ) : null}
 
               {selectedCustomer.metadataEntries.length > 0 ? (
                 <div>
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                    Metadata
+                  <h3 className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--cw-muted)]">
+                    Customer Attributes
                   </h3>
-                  <dl className="mt-2 divide-y divide-slate-100 rounded-xl border border-slate-200 bg-slate-50/70">
+                  <dl className="mt-2 divide-y divide-[var(--cw-border)] rounded-xl border border-[var(--cw-border)] bg-[var(--cw-surface-subtle)]/65">
                     {selectedCustomer.metadataEntries.map((entry) => (
                       <div
                         key={entry.key}
                         className="flex flex-col gap-1 px-3.5 py-2.5 text-xs sm:flex-row sm:justify-between sm:gap-4"
                       >
-                        <dt className="font-mono font-medium text-slate-600">
+                        <dt className="font-mono font-medium text-[var(--cw-muted)]">
                           {entry.key}
                         </dt>
-                        <dd className="break-all text-slate-900">
+                        <dd className="break-all text-[var(--cw-ink)]">
                           {entry.value}
                         </dd>
                       </div>
@@ -567,17 +600,17 @@ export function CustomersClient({
               ) : null}
             </div>
 
-            <div className="flex items-center justify-end gap-2 border-t border-slate-100 px-6 py-4">
+            <div className="flex items-center justify-end gap-2 border-t border-[var(--cw-border)] px-6 py-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
               <button
                 type="button"
                 onClick={() => setSelectedCustomer(null)}
-                className="min-h-9 rounded-lg border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                className="min-h-10 rounded-xl border border-[var(--cw-border)] bg-[var(--cw-surface)] px-4 py-2 text-xs font-medium text-[var(--cw-ink-secondary)] transition-colors hover:bg-[var(--cw-surface-subtle)] hover:text-[var(--cw-ink)]"
               >
                 Close
               </button>
               <Link
                 href={`/conversations?wa_id=${encodeURIComponent(selectedCustomer.waId)}`}
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-[#0B1528] px-3.5 py-1.5 text-xs font-medium text-white hover:bg-[#172b4d]"
+                className="cw-btn-gradient inline-flex min-h-10 items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-medium"
               >
                 <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Open Conversation</span>

@@ -28,7 +28,7 @@ async function BusinessSettingsContent() {
     <div className="space-y-6">
       <PageHeader
         title="Business Settings"
-        description="Manage your active business identity, inspect workspace feature flags, and view authorized memberships."
+        description="Manage your business profile, review workspace capabilities, and view team member roles."
       />
 
       {settingsResult.error ? (

@@ -6,23 +6,24 @@ interface BrandLogoProps {
 }
 
 /**
- * ClientWeb geometric emblem and wordmark.
+ * ClientWeb geometric emblem and wordmark styled with royal-navy to indigo gradient accents.
  */
 export function BrandLogo({
   variant = "dark",
   compact = false,
 }: BrandLogoProps) {
-  const titleColor = variant === "light" ? "text-white" : "text-slate-900";
+  const titleColor = variant === "light" ? "text-white" : "text-[var(--cw-ink)]";
   const subtitleColor =
-    variant === "light" ? "text-slate-400" : "text-slate-500";
+    variant === "light" ? "text-slate-300/80" : "text-[var(--cw-muted)]";
 
   return (
     <div className="flex items-center gap-3">
       <div
-        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${
+        style={{ backgroundImage: "var(--cw-grad-brand)" }}
+        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-white shadow-sm ring-1 ${
           variant === "light"
-            ? "border-blue-400/30 bg-blue-600/20 text-blue-300 shadow-xs"
-            : "border-blue-600/20 bg-[#0B1528] text-white shadow-xs"
+            ? "ring-white/20"
+            : "ring-blue-600/20 dark:ring-blue-400/25"
         }`}
         aria-hidden="true"
       >
@@ -39,18 +40,27 @@ export function BrandLogo({
             strokeWidth="1.9"
             strokeLinejoin="round"
           />
-          <circle cx="9" cy="11.4" r="1.15" fill="#60A5FA" />
-          <circle cx="12" cy="11.4" r="1.15" fill="#93C5FD" />
-          <circle cx="15" cy="11.4" r="1.15" fill="#60A5FA" />
+          <circle cx="9" cy="11.4" r="1.2" fill="#93C5FD" />
+          <circle cx="12" cy="11.4" r="1.2" fill="#C7D2FE" />
+          <circle cx="15" cy="11.4" r="1.2" fill="#93C5FD" />
         </svg>
       </div>
       {!compact && (
         <div className="min-w-0 leading-tight">
           <div className={`text-sm font-semibold tracking-tight ${titleColor}`}>
-            ClientWeb
+            Client
+            <span
+              className={
+                variant === "light"
+                  ? "text-blue-300"
+                  : "text-blue-600 dark:text-blue-400"
+              }
+            >
+              Web
+            </span>
           </div>
           <div className={`text-[11px] font-medium ${subtitleColor}`}>
-            WhatsApp AI SaaS
+            WhatsApp AI Platform
           </div>
         </div>
       )}
@@ -61,13 +71,15 @@ export function BrandLogo({
 export function Card({
   children,
   className = "",
+  interactive = false,
 }: {
   children: ReactNode;
   className?: string;
+  interactive?: boolean;
 }) {
   return (
     <section
-      className={`rounded-xl border border-slate-200/90 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] ${className}`}
+      className={`${interactive ? "cw-card-interactive" : "cw-card"} ${className}`}
     >
       {children}
     </section>

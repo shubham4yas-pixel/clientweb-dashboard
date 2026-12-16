@@ -64,14 +64,23 @@ export function CopyButton({
         type="button"
         onClick={handleCopy}
         aria-label={label}
-        className={`inline-flex min-h-8 min-w-8 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 ${className}`}
+        className={`inline-flex min-h-8 min-w-8 items-center justify-center gap-1.5 rounded-lg border border-[var(--cw-border)] bg-[var(--cw-surface)] px-2.5 py-1 text-xs font-medium text-[var(--cw-ink-secondary)] transition-all duration-150 hover:border-[var(--cw-border-strong)] hover:bg-[var(--cw-surface-subtle)] hover:text-[var(--cw-ink)] active:scale-95 ${className}`}
       >
         {status === "copied" ? (
-          <Check className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
+          <Check
+            className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400"
+            aria-hidden="true"
+          />
         ) : status === "failed" ? (
-          <XCircle className="h-3.5 w-3.5 text-rose-600" aria-hidden="true" />
+          <XCircle
+            className="h-3.5 w-3.5 text-rose-600 dark:text-rose-400"
+            aria-hidden="true"
+          />
         ) : (
-          <Copy className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
+          <Copy
+            className="h-3.5 w-3.5 text-[var(--cw-muted)]"
+            aria-hidden="true"
+          />
         )}
         {showText ? (
           <span>

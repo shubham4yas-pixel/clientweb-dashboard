@@ -7,9 +7,9 @@ import {
   AlertCircle,
   Building2,
   CheckCircle2,
+  Info,
   Loader2,
   Save,
-  ShieldAlert,
   Sliders,
   Users,
 } from "lucide-react";
@@ -18,11 +18,8 @@ import { Card } from "@/components/ui/BrandLogo";
 import { CopyButton } from "@/components/ui/CopyButton";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import type { BusinessMemberSummary } from "@/lib/data/dashboard";
-import { formatDateTime, formatRoleLabel } from "@/lib/formatters";
-import type {
-  ClientSettingsRecord,
-  JsonValue,
-} from "@/types/database";
+import { formatDateTime, formatRoleLabel, getInitials } from "@/lib/formatters";
+import type { ClientSettingsRecord, JsonValue } from "@/types/database";
 
 interface BusinessSettingsFormProps {
   clientId: string;
@@ -119,18 +116,18 @@ export function BusinessSettingsForm({
         {/* Business Profile */}
         <Card className="p-6 lg:col-span-7">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#0B1528] text-blue-300">
+            <div
+              style={{ backgroundImage: "var(--cw-grad-brand)" }}
+              className="flex h-9 w-9 items-center justify-center rounded-xl text-white shadow-xs"
+            >
               <Building2 className="h-4 w-4" aria-hidden="true" />
             </div>
             <div>
-              <h2 className="text-base font-semibold text-slate-900">
-                Business Profile
+              <h2 className="text-base font-semibold text-[var(--cw-ink)]">
+                Workspace Profile
               </h2>
-              <p className="text-xs text-slate-500">
-                Core tenant details stored in{" "}
-                <code className="rounded bg-slate-100 px-1 py-0.5 font-mono text-[11px]">
-                  clients
-                </code>
+              <p className="text-xs text-[var(--cw-muted)]">
+                Display name and channel identity for this business
               </p>
             </div>
           </div>
@@ -138,14 +135,15 @@ export function BusinessSettingsForm({
           {!canEdit ? (
             <div
               role="note"
-              className="mt-4 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950"
+              className="mt-4 flex items-start gap-2.5 rounded-xl border border-blue-200/80 bg-blue-50/75 p-3.5 text-xs text-blue-950 dark:border-blue-400/25 dark:bg-blue-500/10 dark:text-blue-200"
             >
-              <ShieldAlert
-                className="mt-0.5 h-4 w-4 shrink-0 text-amber-700"
+              <Info
+                className="mt-0.5 h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400"
                 aria-hidden="true"
               />
               <span>
-                Only business owners or admins can update the business profile.
+                Your workspace role is read-only. Only business owners or admins
+                can rename the workspace.
               </span>
             </div>
           ) : null}
@@ -153,20 +151,20 @@ export function BusinessSettingsForm({
           {feedback ? (
             <div
               role={feedback.type === "error" ? "alert" : "status"}
-              className={`mt-4 flex items-start gap-2 rounded-xl border p-3 text-sm ${
+              className={`mt-4 flex items-start gap-2 rounded-xl border p-3.5 text-sm ${
                 feedback.type === "error"
-                  ? "border-rose-200 bg-rose-50 text-rose-900"
-                  : "border-emerald-200 bg-emerald-50 text-emerald-900"
+                  ? "border-rose-200 bg-rose-50 text-rose-900 dark:border-rose-500/30 dark:bg-rose-950/40 dark:text-rose-200"
+                  : "border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-200"
               }`}
             >
               {feedback.type === "error" ? (
                 <AlertCircle
-                  className="mt-0.5 h-4 w-4 shrink-0 text-rose-600"
+                  className="mt-0.5 h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400"
                   aria-hidden="true"
                 />
               ) : (
                 <CheckCircle2
-                  className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600"
+                  className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400"
                   aria-hidden="true"
                 />
               )}
@@ -178,7 +176,7 @@ export function BusinessSettingsForm({
             <div>
               <label
                 htmlFor="business-name"
-                className="block text-sm font-medium text-slate-900"
+                className="block text-sm font-medium text-[var(--cw-ink)]"
               >
                 Business name
               </label>
@@ -192,43 +190,45 @@ export function BusinessSettingsForm({
                 disabled={!canEdit || isPending}
                 value={businessName}
                 onChange={(event) => setBusinessName(event.target.value)}
-                className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 focus:border-blue-600 focus:outline-none disabled:bg-slate-50 disabled:text-slate-500 sm:text-sm"
+                className="mt-1.5 min-h-11 w-full rounded-xl border border-[var(--cw-border-strong)] bg-[var(--cw-surface)] px-3.5 py-2.5 text-base text-[var(--cw-ink)] focus:border-[var(--cw-accent)] focus:outline-none disabled:bg-[var(--cw-surface-subtle)] disabled:text-[var(--cw-muted)] sm:text-sm"
               />
             </div>
 
-            <dl className="divide-y divide-slate-100 rounded-xl border border-slate-200/80 bg-slate-50/50 text-xs">
+            <dl className="divide-y divide-[var(--cw-border)] rounded-xl border border-[var(--cw-border)] bg-[var(--cw-surface-subtle)]/70 text-xs">
               <div className="flex flex-col gap-1 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-                <dt className="font-medium uppercase tracking-wider text-slate-500">
-                  Business ID (client_id)
+                <dt className="font-semibold uppercase tracking-wider text-[var(--cw-muted)]">
+                  Workspace ID
                 </dt>
                 <dd className="flex items-center gap-2">
-                  <span className="font-mono font-medium text-slate-900">
+                  <span className="font-mono font-medium text-[var(--cw-ink)]">
                     {clientId}
                   </span>
-                  <CopyButton value={clientId} label="Copy Business ID" />
+                  <CopyButton value={clientId} label="Copy Workspace ID" />
                 </dd>
               </div>
               <div className="flex flex-col gap-1 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-                <dt className="font-medium uppercase tracking-wider text-slate-500">
+                <dt className="font-semibold uppercase tracking-wider text-[var(--cw-muted)]">
                   WhatsApp Channel
                 </dt>
                 <dd className="flex items-center gap-2">
-                  <span className="font-mono text-slate-800">
+                  <span className="font-mono text-[var(--cw-ink-secondary)]">
                     {whatsappPhoneNumberId || "Not connected"}
                   </span>
                   <Link
                     href="/whatsapp"
-                    className="font-semibold text-blue-600 hover:underline"
+                    className="font-semibold text-blue-600 hover:underline dark:text-blue-400"
                   >
                     View
                   </Link>
                 </dd>
               </div>
               <div className="flex flex-col gap-1 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-                <dt className="font-medium uppercase tracking-wider text-slate-500">
-                  Created At
+                <dt className="font-semibold uppercase tracking-wider text-[var(--cw-muted)]">
+                  Created
                 </dt>
-                <dd className="text-slate-700">{formatDateTime(createdAt)}</dd>
+                <dd className="text-[var(--cw-ink-secondary)]">
+                  {formatDateTime(createdAt)}
+                </dd>
               </div>
             </dl>
 
@@ -237,7 +237,7 @@ export function BusinessSettingsForm({
                 <button
                   type="submit"
                   disabled={isPending || businessName === initialBusinessName}
-                  className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#0B1528] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#172b4d] disabled:cursor-not-allowed disabled:opacity-50"
+                  className="cw-btn-gradient inline-flex min-h-10 items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {isPending ? (
                     <>
@@ -262,40 +262,37 @@ export function BusinessSettingsForm({
         {/* Feature flags & settings metadata */}
         <Card className="p-6 lg:col-span-5">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-100 text-slate-700">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--cw-border)] bg-[var(--cw-surface-subtle)] text-[var(--cw-ink-secondary)]">
               <Sliders className="h-4 w-4" aria-hidden="true" />
             </div>
             <div>
-              <h2 className="text-base font-semibold text-slate-900">
-                Workspace Flags &amp; Config
+              <h2 className="text-base font-semibold text-[var(--cw-ink)]">
+                Workspace Capabilities
               </h2>
-              <p className="text-xs text-slate-500">
-                Read from{" "}
-                <code className="rounded bg-slate-100 px-1 py-0.5 font-mono text-[11px]">
-                  client_settings
-                </code>
+              <p className="text-xs text-[var(--cw-muted)]">
+                Active feature flags and configuration options
               </p>
             </div>
           </div>
 
           <div className="mt-5 space-y-5">
             <div>
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                Enabled Features
+              <h3 className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--cw-muted)]">
+                Active Features
               </h3>
               {featureEntries.length === 0 ? (
-                <p className="mt-2 rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-3.5 py-3 text-xs text-slate-500">
-                  No feature flags configured in{" "}
-                  <code className="font-mono">enabled_features</code>.
+                <p className="mt-2 rounded-xl border border-dashed border-[var(--cw-border-strong)] bg-[var(--cw-surface-subtle)]/55 px-3.5 py-3 text-xs text-[var(--cw-muted)]">
+                  Using standard workspace defaults — no custom feature flags
+                  set.
                 </p>
               ) : (
-                <ul className="mt-2 divide-y divide-slate-100 rounded-xl border border-slate-200/80 bg-slate-50/50">
+                <ul className="mt-2 divide-y divide-[var(--cw-border)] rounded-xl border border-[var(--cw-border)] bg-[var(--cw-surface-subtle)]/65">
                   {featureEntries.map((entry) => (
                     <li
                       key={entry.key}
                       className="flex items-center justify-between gap-2 px-3.5 py-2.5 text-xs"
                     >
-                      <span className="font-mono text-slate-700">
+                      <span className="font-mono text-[var(--cw-ink-secondary)]">
                         {entry.key}
                       </span>
                       <StatusBadge
@@ -315,23 +312,24 @@ export function BusinessSettingsForm({
             </div>
 
             <div>
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                Workspace JSON Settings
+              <h3 className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--cw-muted)]">
+                Additional Preferences
               </h3>
               {settingsEntries.length === 0 ? (
-                <p className="mt-2 rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-3.5 py-3 text-xs text-slate-500">
-                  No additional workspace keys stored in{" "}
-                  <code className="font-mono">settings</code>.
+                <p className="mt-2 rounded-xl border border-dashed border-[var(--cw-border-strong)] bg-[var(--cw-surface-subtle)]/55 px-3.5 py-3 text-xs text-[var(--cw-muted)]">
+                  No custom configuration keys defined for this workspace.
                 </p>
               ) : (
-                <dl className="mt-2 divide-y divide-slate-100 rounded-xl border border-slate-200/80 bg-slate-50/50 text-xs">
+                <dl className="mt-2 divide-y divide-[var(--cw-border)] rounded-xl border border-[var(--cw-border)] bg-[var(--cw-surface-subtle)]/65 text-xs">
                   {settingsEntries.map(([key, value]) => (
                     <div
                       key={key}
                       className="flex flex-col gap-1 px-3.5 py-2.5 sm:flex-row sm:justify-between"
                     >
-                      <dt className="font-mono text-slate-600">{key}</dt>
-                      <dd className="break-all font-medium text-slate-900">
+                      <dt className="font-mono text-[var(--cw-muted)]">
+                        {key}
+                      </dt>
+                      <dd className="break-all font-medium text-[var(--cw-ink)]">
                         {typeof value === "object"
                           ? JSON.stringify(value)
                           : String(value ?? "—")}
@@ -345,65 +343,80 @@ export function BusinessSettingsForm({
         </Card>
       </div>
 
-      {/* Authorized Memberships */}
+      {/* Team Members */}
       <Card className="p-6">
-        <div className="flex flex-col gap-2 border-b border-slate-100 pb-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-2 border-b border-[var(--cw-border)] pb-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-50 text-blue-700">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-blue-200/80 bg-blue-50 text-blue-700 dark:border-blue-400/25 dark:bg-blue-500/15 dark:text-blue-300">
               <Users className="h-4 w-4" aria-hidden="true" />
             </div>
             <div>
-              <h2 className="text-base font-semibold text-slate-900">
-                Workspace Members
+              <h2 className="text-base font-semibold text-[var(--cw-ink)]">
+                Team Members
               </h2>
-              <p className="text-xs text-slate-500">
-                Memberships visible under your Supabase RLS policies in{" "}
-                <code className="rounded bg-slate-100 px-1 py-0.5 font-mono text-[11px]">
-                  business_users
-                </code>
+              <p className="text-xs text-[var(--cw-muted)]">
+                Owners and admins manage settings; staff members have read-only
+                access
               </p>
             </div>
           </div>
-          <StatusBadge label="Invites not enabled in v1" tone="neutral" />
+          <StatusBadge
+            label="Invites coming soon"
+            tone="neutral"
+            withIcon={false}
+          />
         </div>
 
         {membersError ? (
-          <p role="alert" className="mt-4 text-xs text-rose-700">
+          <p
+            role="alert"
+            className="mt-4 text-xs text-rose-700 dark:text-rose-300"
+          >
             Could not load team memberships: {membersError}
           </p>
         ) : members.length === 0 ? (
-          <p className="mt-4 text-xs text-slate-500">
+          <p className="mt-4 text-xs text-[var(--cw-muted)]">
             No member records returned for this workspace.
           </p>
         ) : (
           <div className="mt-4 overflow-x-auto">
             <table className="w-full border-collapse text-left text-xs">
               <caption className="sr-only">
-                Business user memberships for {businessName}
+                Team members for {businessName}
               </caption>
               <thead>
-                <tr className="border-b border-slate-200 text-slate-500">
-                  <th scope="col" className="py-2.5 pr-4 font-semibold">
-                    Member Identifier
+                <tr className="border-b border-[var(--cw-border)] text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--cw-muted)]">
+                  <th scope="col" className="py-2.5 pr-4">
+                    Member
                   </th>
-                  <th scope="col" className="px-4 py-2.5 font-semibold">
+                  <th scope="col" className="px-4 py-2.5">
                     Role
                   </th>
-                  <th scope="col" className="pl-4 py-2.5 font-semibold">
-                    Added
+                  <th scope="col" className="pl-4 py-2.5">
+                    Joined
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-[var(--cw-border)]">
                 {members.map((member) => (
-                  <tr key={member.id}>
-                    <td className="py-3 pr-4 font-mono text-slate-800">
-                      <span>{member.maskedUserId}</span>
-                      {member.isCurrentUser ? (
-                        <span className="ml-2 rounded-full bg-blue-50 px-2 py-0.5 font-sans text-[11px] font-semibold text-blue-700">
-                          You
+                  <tr
+                    key={member.id}
+                    className="transition-colors hover:bg-[var(--cw-surface-subtle)]/55"
+                  >
+                    <td className="py-3 pr-4">
+                      <div className="flex items-center gap-2.5">
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[var(--cw-border)] bg-[var(--cw-surface-subtle)] font-sans text-[11px] font-semibold text-[var(--cw-ink-secondary)]">
+                          {getInitials(formatRoleLabel(member.role))}
                         </span>
-                      ) : null}
+                        <span className="font-mono text-[var(--cw-ink)]">
+                          {member.maskedUserId}
+                        </span>
+                        {member.isCurrentUser ? (
+                          <span className="rounded-full border border-blue-200/80 bg-blue-50 px-2 py-0.5 font-sans text-[11px] font-semibold text-blue-700 dark:border-blue-400/25 dark:bg-blue-500/15 dark:text-blue-300">
+                            You
+                          </span>
+                        ) : null}
+                      </div>
                     </td>
                     <td className="px-4 py-3">
                       <StatusBadge
@@ -416,7 +429,7 @@ export function BusinessSettingsForm({
                         withIcon={false}
                       />
                     </td>
-                    <td className="pl-4 py-3 text-slate-600">
+                    <td className="pl-4 py-3 text-[var(--cw-muted)]">
                       {formatDateTime(member.createdAt)}
                     </td>
                   </tr>

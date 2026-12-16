@@ -23,8 +23,8 @@ async function KnowledgeBaseContent() {
     <div className="space-y-6">
       <PageHeader
         title="Knowledge Base"
-        description="Structured foundation for FAQs, website sources, PDF documents, and product/service records."
-        badge={<StatusBadge label="v1 Preview" tone="warning" />}
+        description="Structured foundation for FAQs, website sources, PDF documents, and product catalogs."
+        badge={<StatusBadge label="Preview" tone="info" />}
       />
 
       <KnowledgeBaseClient

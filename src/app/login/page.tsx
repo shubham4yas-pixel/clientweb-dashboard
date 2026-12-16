@@ -22,7 +22,7 @@ async function LoginContent({
 
   const initialError =
     params.error === "auth_callback_failed"
-      ? "Authentication link expired or could not be verified. Please sign in below."
+      ? "Your verification link expired or could not be confirmed. Please sign in below."
       : null;
 
   return (
@@ -40,100 +40,117 @@ export default function LoginPage({
   searchParams: Promise<{ next?: string; error?: string }>;
 }) {
   return (
-    <div className="grid min-h-dvh bg-slate-50 lg:grid-cols-12">
-      {/* Left enterprise navy showcase */}
-      <aside className="relative hidden flex-col justify-between bg-[#0B1528] p-10 text-white lg:col-span-5 lg:flex xl:p-12">
-        <div>
+    <div className="grid min-h-dvh bg-[var(--cw-canvas)] lg:grid-cols-12">
+      {/* Left ReSchools-inspired royal-navy & indigo showcase */}
+      <aside
+        style={{ backgroundImage: "var(--cw-grad-navy-depth)" }}
+        className="relative hidden flex-col justify-between overflow-hidden p-10 text-white lg:col-span-5 lg:flex xl:p-12"
+      >
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full bg-blue-500/20 blur-3xl"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-24 -left-16 h-72 w-72 rounded-full bg-indigo-500/20 blur-3xl"
+        />
+
+        <div className="relative z-10">
           <BrandLogo variant="light" />
         </div>
 
-        <div className="space-y-8">
+        <div className="relative z-10 space-y-8">
           <div className="space-y-3">
             <span className="inline-flex items-center rounded-full border border-blue-400/30 bg-blue-500/15 px-3 py-1 text-xs font-medium text-blue-200">
-              Multi-Tenant WhatsApp AI Platform
+              WhatsApp AI Customer Platform
             </span>
-            <h1 className="text-3xl font-semibold tracking-tight text-white">
-              Manage every WhatsApp conversation and AI assistant in one place.
+            <h1 className="text-3xl font-semibold leading-tight tracking-[-0.02em] text-white xl:text-4xl">
+              Every customer chat and AI workflow, clearly organized.
             </h1>
             <p className="max-w-md text-sm leading-relaxed text-slate-300">
-              ClientWeb isolates customer transcripts, memory, and assistant
-              behavior per authorized business workspace using Supabase Auth and
-              PostgreSQL row-level security.
+              Monitor live WhatsApp conversations, customer context, and
+              assistant behavior across your authorized workspaces in one fast
+              hub.
             </p>
           </div>
 
           <ul className="space-y-4">
-            <li className="flex items-start gap-3">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-800/80 text-blue-300">
+            <li className="flex items-start gap-3.5">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/10 text-blue-200">
                 <MessageSquare className="h-4 w-4" aria-hidden="true" />
               </div>
               <div>
                 <p className="text-sm font-medium text-white">
-                  Real-time WhatsApp transcript history
+                  Chronological WhatsApp inbox
                 </p>
-                <p className="text-xs text-slate-400">
-                  Review inbound customer inquiries and AI responses chronologically.
+                <p className="text-xs text-slate-300/85">
+                  Review inbound customer messages alongside AI replies and
+                  saved preferences.
                 </p>
               </div>
             </li>
-            <li className="flex items-start gap-3">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-800/80 text-blue-300">
+            <li className="flex items-start gap-3.5">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/10 text-indigo-200">
                 <Bot className="h-4 w-4" aria-hidden="true" />
               </div>
               <div>
                 <p className="text-sm font-medium text-white">
-                  Configurable AI assistant controls
+                  Tailored assistant controls
                 </p>
-                <p className="text-xs text-slate-400">
-                  Update instructions, business type, response scope, and fallback copy.
+                <p className="text-xs text-slate-300/85">
+                  Refine instructions, tone, response boundaries, and human
+                  escalation fallbacks.
                 </p>
               </div>
             </li>
-            <li className="flex items-start gap-3">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-800/80 text-blue-300">
+            <li className="flex items-start gap-3.5">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/10 text-emerald-300">
                 <ShieldCheck className="h-4 w-4" aria-hidden="true" />
               </div>
               <div>
                 <p className="text-sm font-medium text-white">
-                  Strict tenant-scoped security
+                  Enterprise workspace isolation
                 </p>
-                <p className="text-xs text-slate-400">
-                  Session-authenticated queries enforced by PostgreSQL RLS policies.
+                <p className="text-xs text-slate-300/85">
+                  Every business workspace stays strictly separated with
+                  role-based permissions.
                 </p>
               </div>
             </li>
           </ul>
         </div>
 
-        <p className="text-xs text-slate-400">
-          ClientWeb Dashboard · Protected by Supabase Auth
+        <p className="relative z-10 text-xs text-slate-400">
+          ClientWeb · Built for modern WhatsApp customer operations
         </p>
       </aside>
 
-      {/* Right login card */}
-      <main className="flex flex-col items-center justify-center px-4 py-10 sm:px-8 lg:col-span-7">
-        <div className="w-full max-w-md space-y-7">
+      {/* Right login card with subtle atmospheric gradient wash */}
+      <main
+        style={{ backgroundImage: "var(--cw-grad-hero-wash)" }}
+        className="flex flex-col items-center justify-center px-4 py-10 sm:px-8 lg:col-span-7"
+      >
+        <div className="cw-page-enter w-full max-w-md space-y-7">
           <div className="flex justify-center lg:hidden">
             <BrandLogo variant="dark" />
           </div>
 
-          <div className="rounded-2xl border border-slate-200/90 bg-white p-7 shadow-sm sm:p-8">
+          <div className="cw-card p-7 sm:p-8">
             <div className="mb-6">
-              <h1 className="text-xl font-semibold tracking-tight text-slate-900">
+              <h2 className="text-xl font-semibold tracking-[-0.015em] text-[var(--cw-ink)]">
                 Sign in to your workspace
-              </h1>
-              <p className="mt-1 text-sm text-slate-600">
-                Enter your Supabase account credentials to access your business
-                dashboard.
+              </h2>
+              <p className="mt-1 text-sm text-[var(--cw-muted)]">
+                Enter your account credentials to continue to ClientWeb.
               </p>
             </div>
 
             <Suspense
               fallback={
                 <div className="space-y-4" aria-busy="true">
-                  <div className="h-11 w-full animate-pulse rounded-xl bg-slate-100" />
-                  <div className="h-11 w-full animate-pulse rounded-xl bg-slate-100" />
-                  <div className="h-11 w-full animate-pulse rounded-xl bg-slate-200" />
+                  <div className="h-11 w-full animate-pulse rounded-xl bg-slate-200/70 dark:bg-slate-800/70" />
+                  <div className="h-11 w-full animate-pulse rounded-xl bg-slate-200/70 dark:bg-slate-800/70" />
+                  <div className="h-11 w-full animate-pulse rounded-xl bg-slate-200/90 dark:bg-slate-800/90" />
                 </div>
               }
             >

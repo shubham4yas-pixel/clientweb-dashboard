@@ -26,7 +26,7 @@ async function AiAssistantContent() {
     <div className="space-y-6">
       <PageHeader
         title="AI Assistant"
-        description="Configure your assistant's instructions, business category, response boundaries, and fallback handoff message."
+        description="Shape your assistant's tone, business knowledge, conversation scope, and human handoff response."
       />
 
       {error ? (

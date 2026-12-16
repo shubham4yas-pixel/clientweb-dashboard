@@ -2,52 +2,52 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LogOut } from "lucide-react";
-import { signOutAction } from "@/app/actions/workspace";
+import { ShieldCheck } from "lucide-react";
 import { BrandLogo } from "@/components/ui/BrandLogo";
 import type { WorkspaceMembership } from "@/lib/auth/workspace";
 import { formatRoleLabel } from "@/lib/formatters";
 import { DASHBOARD_NAV_ITEMS, NAV_GROUPS } from "./navigation";
 
 interface SidebarNavProps {
-  userEmail: string | null;
   activeMembership: WorkspaceMembership | null;
   onNavigate?: () => void;
 }
 
 export function SidebarNav({
-  userEmail,
   activeMembership,
   onNavigate,
 }: SidebarNavProps) {
   const pathname = usePathname();
   const businessName =
     activeMembership?.client?.business_name?.trim() ||
-    (activeMembership ? `Business (${activeMembership.clientId})` : "No Workspace");
+    (activeMembership ? `Workspace (${activeMembership.clientId})` : "No Workspace");
 
   return (
-    <div className="flex h-full flex-col bg-[#0B1528] text-slate-200">
-      <div className="flex h-16 shrink-0 items-center border-b border-slate-800/80 px-5">
+    <div
+      style={{ backgroundImage: "var(--cw-grad-navy-depth)" }}
+      className="flex h-full flex-col text-slate-200"
+    >
+      <div className="flex h-16 shrink-0 items-center border-b border-white/10 px-5">
         <Link
           href="/overview"
           onClick={onNavigate}
-          className="rounded-lg focus-visible:outline-blue-400"
+          className="rounded-xl transition-opacity hover:opacity-90 focus-visible:outline-blue-400"
         >
           <BrandLogo variant="light" />
         </Link>
       </div>
 
       {activeMembership ? (
-        <div className="mx-3 mt-4 rounded-xl border border-slate-800/90 bg-[#0F1E38]/90 px-3.5 py-2.5">
+        <div className="mx-3 mt-4 rounded-xl border border-white/12 bg-white/[0.06] px-3.5 py-2.5 backdrop-blur-xs">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-medium uppercase tracking-wider text-slate-400">
+            <span className="text-[11px] font-medium uppercase tracking-wider text-slate-300/80">
               Active Workspace
             </span>
-            <span className="rounded-full bg-blue-500/15 px-2 py-0.5 text-[10px] font-semibold text-blue-300">
+            <span className="rounded-full border border-blue-400/25 bg-blue-400/15 px-2 py-0.5 text-[10px] font-semibold text-blue-200">
               {formatRoleLabel(activeMembership.role)}
             </span>
           </div>
-          <p className="mt-1 truncate text-sm font-medium text-white">
+          <p className="mt-1 truncate text-sm font-semibold text-white">
             {businessName}
           </p>
         </div>
@@ -64,7 +64,7 @@ export function SidebarNav({
             );
             return (
               <div key={group}>
-                <div className="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                <div className="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400/85">
                   {group}
                 </div>
                 <ul className="space-y-1">
@@ -79,17 +79,17 @@ export function SidebarNav({
                           href={item.href}
                           onClick={onNavigate}
                           aria-current={isActive ? "page" : undefined}
-                          className={`group flex min-h-10 items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+                          className={`group flex min-h-10 items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-all duration-150 ${
                             isActive
-                              ? "bg-blue-600 text-white shadow-xs"
-                              : "text-slate-300 hover:bg-slate-800/75 hover:text-white"
+                              ? "cw-btn-gradient text-white shadow-md"
+                              : "text-slate-300 hover:bg-white/[0.08] hover:text-white"
                           }`}
                         >
                           <Icon
-                            className={`h-4 w-4 shrink-0 ${
+                            className={`h-4 w-4 shrink-0 transition-colors ${
                               isActive
                                 ? "text-white"
-                                : "text-slate-400 group-hover:text-slate-200"
+                                : "text-slate-400 group-hover:text-blue-200"
                             }`}
                             aria-hidden="true"
                           />
@@ -105,24 +105,19 @@ export function SidebarNav({
         </div>
       </nav>
 
-      <div className="shrink-0 border-t border-slate-800/80 p-3">
-        <div className="flex items-center justify-between gap-2 rounded-lg bg-slate-900/60 px-3 py-2.5">
+      <div className="shrink-0 border-t border-white/10 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+        <div className="flex items-center gap-2.5 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2.5">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-400/15 text-emerald-300">
+            <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+          </span>
           <div className="min-w-0">
-            <p className="truncate text-xs font-medium text-slate-200">
-              {userEmail || "Authenticated user"}
+            <p className="truncate text-xs font-medium text-slate-100">
+              Isolated Workspace
             </p>
-            <p className="text-[11px] text-slate-400">Supabase Auth Session</p>
+            <p className="truncate text-[11px] text-slate-400">
+              Authenticated tenant access
+            </p>
           </div>
-          <form action={signOutAction}>
-            <button
-              type="submit"
-              aria-label="Sign out"
-              title="Sign out"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-800 hover:text-white"
-            >
-              <LogOut className="h-4 w-4" aria-hidden="true" />
-            </button>
-          </form>
         </div>
       </div>
     </div>

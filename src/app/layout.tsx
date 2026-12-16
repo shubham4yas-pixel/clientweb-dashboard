@@ -40,11 +40,6 @@ export const metadata: Metadata = {
     description:
       "Unify customer conversations, business knowledge, and AI workflow automation—powered today by WhatsApp Cloud API integration and multi-tenant team workspaces.",
   },
-  icons: {
-    icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
-    shortcut: "/favicon.ico",
-    apple: "/apple-icon.png",
-  },
 };
 
 export default function RootLayout({

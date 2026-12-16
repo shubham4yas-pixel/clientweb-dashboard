@@ -25,7 +25,7 @@ import type {
   AuthenticatedUserSummary,
   WorkspaceMembership,
 } from "@/lib/auth/workspace";
-import { formatDateTime, formatRoleLabel } from "@/lib/formatters";
+import { formatDateTime, formatRoleLabel, maskUserId } from "@/lib/formatters";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 
 interface AccountSettingsClientProps {
@@ -155,7 +155,7 @@ export function AccountSettingsClient({
               </dt>
               <dd className="flex items-center gap-2">
                 <span className="truncate font-mono text-slate-800">
-                  {user.id}
+                  {maskUserId(user.id)}
                 </span>
                 <CopyButton value={user.id} label="Copy Supabase Auth User ID" />
               </dd>

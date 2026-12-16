@@ -20,10 +20,22 @@ export interface UpdateBusinessNameResult {
 export async function updateBusinessNameAction(
   input: UpdateBusinessNameInput,
 ): Promise<UpdateBusinessNameResult> {
-  const clientId = input.clientId.trim();
-  const businessName = input.businessName.trim();
+  if (!input || typeof input !== "object") {
+    return { ok: false, message: "Invalid request payload." };
+  }
 
-  if (!clientId) {
+  const rawClientId = (input as Partial<UpdateBusinessNameInput>).clientId;
+  const rawBusinessName = (input as Partial<UpdateBusinessNameInput>)
+    .businessName;
+
+  if (typeof rawClientId !== "string" || typeof rawBusinessName !== "string") {
+    return { ok: false, message: "Invalid business profile fields." };
+  }
+
+  const clientId = rawClientId.trim();
+  const businessName = rawBusinessName.trim();
+
+  if (!clientId || clientId.length > 128) {
     return { ok: false, message: "No active business selected." };
   }
   if (businessName.length < 2 || businessName.length > 120) {
@@ -50,7 +62,18 @@ export async function updateBusinessNameAction(
     .eq("client_id", clientId)
     .maybeSingle();
 
-  if (membershipError || !membership) {
+  if (membershipError) {
+    console.error(
+      "[actions/business] Membership lookup failed:",
+      membershipError.message,
+    );
+    return {
+      ok: false,
+      message: "Unable to verify business permissions. Please try again.",
+    };
+  }
+
+  if (!membership) {
     return {
       ok: false,
       message: "You are not authorized to update this business.",
@@ -72,9 +95,14 @@ export async function updateBusinessNameAction(
     .maybeSingle();
 
   if (updateError) {
+    console.error(
+      "[actions/business] Failed to update clients.business_name:",
+      updateError.message,
+    );
     return {
       ok: false,
-      message: `Unable to update business name: ${updateError.message}`,
+      message:
+        "Unable to update business name. Please verify your permissions and try again.",
     };
   }
 
@@ -82,7 +110,7 @@ export async function updateBusinessNameAction(
     return {
       ok: false,
       message:
-        "Unable to save business name. Check your Supabase RLS UPDATE policy for clients.",
+        "Unable to save business name due to database permission restrictions.",
     };
   }
 

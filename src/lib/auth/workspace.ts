@@ -1,10 +1,12 @@
+import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getSupabaseEnv } from "@/lib/supabase/env";
-import type { ClientRecord } from "@/types/database";
+import { ACTIVE_BUSINESS_COOKIE } from "./constants";
 
-export const ACTIVE_BUSINESS_COOKIE = "clientweb_active_business";
+export { ACTIVE_BUSINESS_COOKIE };
 
 export interface AuthenticatedUserSummary {
   id: string;
@@ -14,13 +16,25 @@ export interface AuthenticatedUserSummary {
   emailConfirmedAt: string | null;
 }
 
+/**
+ * Minimal business metadata exposed through the RSC layout boundary.
+ * Raw `ai_instructions` text is deliberately omitted from shell props.
+ */
+export interface WorkspaceClientSummary {
+  id: string;
+  business_name: string | null;
+  whatsapp_phone_number_id: string | null;
+  created_at: string;
+  hasAiInstructions: boolean;
+}
+
 export interface WorkspaceMembership {
   membershipId: string;
   userId: string;
   clientId: string;
   role: string;
   joinedAt: string;
-  client: ClientRecord | null;
+  client: WorkspaceClientSummary | null;
 }
 
 export interface WorkspaceContext {
@@ -32,9 +46,12 @@ export interface WorkspaceContext {
 
 /**
  * Resolves the authenticated Supabase user and all permitted businesses from
- * `business_users`. Never hardcodes a user ID or defaults to `client_id = "default"`.
+ * `business_users`, memoized per server request with React cache().
+ * Never hardcodes a user ID or defaults to `client_id = "default"`.
  */
-export async function getWorkspaceContext(): Promise<WorkspaceContext> {
+export const getWorkspaceContext = cache(async (): Promise<WorkspaceContext> => {
+  await connection();
+
   const { isConfigured } = getSupabaseEnv();
   if (!isConfigured) {
     redirect("/login");
@@ -50,6 +67,14 @@ export async function getWorkspaceContext(): Promise<WorkspaceContext> {
     redirect("/login");
   }
 
+  const userSummary: AuthenticatedUserSummary = {
+    id: user.id,
+    email: user.email ?? null,
+    createdAt: user.created_at ?? null,
+    lastSignInAt: user.last_sign_in_at ?? null,
+    emailConfirmedAt: user.email_confirmed_at ?? null,
+  };
+
   const { data: membershipRows, error: membershipError } = await supabase
     .from("business_users")
     .select("id, user_id, client_id, role, created_at")
@@ -57,47 +82,53 @@ export async function getWorkspaceContext(): Promise<WorkspaceContext> {
     .order("created_at", { ascending: true });
 
   if (membershipError) {
+    console.error(
+      "[workspace] Failed to resolve business_users:",
+      membershipError.message,
+    );
     return {
-      user: {
-        id: user.id,
-        email: user.email ?? null,
-        createdAt: user.created_at ?? null,
-        lastSignInAt: user.last_sign_in_at ?? null,
-        emailConfirmedAt: user.email_confirmed_at ?? null,
-      },
+      user: userSummary,
       memberships: [],
       activeMembership: null,
-      membershipError: membershipError.message,
+      membershipError:
+        "Unable to load authorized business memberships. Please try again.",
     };
   }
 
   const rows = membershipRows ?? [];
   const clientIds = Array.from(new Set(rows.map((row) => row.client_id)));
-  const clientMap = new Map<string, ClientRecord>();
+  const clientMap = new Map<string, WorkspaceClientSummary>();
 
   if (clientIds.length > 0) {
     const { data: clientRows, error: clientError } = await supabase
       .from("clients")
-      .select("id, business_name, whatsapp_phone_number_id, created_at, ai_instructions")
+      .select(
+        "id, business_name, whatsapp_phone_number_id, created_at, ai_instructions",
+      )
       .in("id", clientIds);
 
     if (clientError) {
+      console.error(
+        "[workspace] Failed to fetch authorized clients:",
+        clientError.message,
+      );
       return {
-        user: {
-          id: user.id,
-          email: user.email ?? null,
-          createdAt: user.created_at ?? null,
-          lastSignInAt: user.last_sign_in_at ?? null,
-          emailConfirmedAt: user.email_confirmed_at ?? null,
-        },
+        user: userSummary,
         memberships: [],
         activeMembership: null,
-        membershipError: clientError.message,
+        membershipError:
+          "Unable to load workspace details. Please try again.",
       };
     }
 
     (clientRows ?? []).forEach((client) => {
-      clientMap.set(client.id, client);
+      clientMap.set(client.id, {
+        id: client.id,
+        business_name: client.business_name,
+        whatsapp_phone_number_id: client.whatsapp_phone_number_id,
+        created_at: client.created_at,
+        hasAiInstructions: Boolean(client.ai_instructions?.trim()),
+      });
     });
   }
 
@@ -119,18 +150,12 @@ export async function getWorkspaceContext(): Promise<WorkspaceContext> {
     null;
 
   return {
-    user: {
-      id: user.id,
-      email: user.email ?? null,
-      createdAt: user.created_at ?? null,
-      lastSignInAt: user.last_sign_in_at ?? null,
-      emailConfirmedAt: user.email_confirmed_at ?? null,
-    },
+    user: userSummary,
     memberships,
     activeMembership,
     membershipError: null,
   };
-}
+});
 
 /**
  * Checks whether the current business membership role grants administrative writes.

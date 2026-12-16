@@ -74,7 +74,7 @@ export function TopNavbar({
     activeMembership?.client?.whatsapp_phone_number_id?.trim(),
   );
   const hasInstructions = Boolean(
-    activeMembership?.client?.ai_instructions?.trim(),
+    activeMembership?.client?.hasAiInstructions,
   );
 
   const notificationItems: Array<{

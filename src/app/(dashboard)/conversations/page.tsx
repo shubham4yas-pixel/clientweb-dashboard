@@ -34,8 +34,11 @@ async function ConversationsContent({
       />
 
       <ConversationsClient
+        key={active.clientId}
         threads={data.threads}
         initialSelectedWaId={params.wa_id ?? null}
+        isTruncated={data.isTruncated}
+        totalMessageCount={data.totalMessageCount}
         error={data.error}
       />
     </div>

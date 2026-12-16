@@ -3,7 +3,10 @@
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { ACTIVE_BUSINESS_COOKIE } from "@/lib/auth/workspace";
+import {
+  ACTIVE_BUSINESS_COOKIE,
+  getClearedActiveBusinessCookieOptions,
+} from "@/lib/auth/constants";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 export interface ActionResult {
@@ -15,10 +18,14 @@ export interface ActionResult {
  * Switches the user's active business workspace after verifying membership in `business_users`.
  */
 export async function switchActiveBusinessAction(
-  clientId: string,
+  clientId: unknown,
 ): Promise<ActionResult> {
+  if (typeof clientId !== "string") {
+    return { ok: false, message: "Invalid business identifier." };
+  }
+
   const trimmedId = clientId.trim();
-  if (!trimmedId) {
+  if (!trimmedId || trimmedId.length > 128) {
     return { ok: false, message: "Invalid business identifier." };
   }
 
@@ -39,7 +46,18 @@ export async function switchActiveBusinessAction(
     .eq("client_id", trimmedId)
     .maybeSingle();
 
-  if (membershipError || !membership) {
+  if (membershipError) {
+    console.error(
+      "[actions/workspace] Membership lookup failed:",
+      membershipError.message,
+    );
+    return {
+      ok: false,
+      message: "Unable to verify business access. Please try again.",
+    };
+  }
+
+  if (!membership) {
     return {
       ok: false,
       message: "You do not have access to the requested business workspace.",
@@ -60,14 +78,34 @@ export async function switchActiveBusinessAction(
 }
 
 /**
- * Signs out the current Supabase Auth session and clears workspace selection state.
+ * Clears the `clientweb_active_business` cookie during login transitions so a
+ * prior user's workspace selection cannot persist on a shared browser.
+ */
+export async function clearActiveBusinessCookieAction(): Promise<void> {
+  const cookieStore = await cookies();
+  cookieStore.set(
+    ACTIVE_BUSINESS_COOKIE,
+    "",
+    getClearedActiveBusinessCookieOptions(),
+  );
+}
+
+/**
+ * Signs out the current browser session (`scope: "local"`) and clears workspace cookie.
  */
 export async function signOutAction(): Promise<void> {
   const supabase = await createServerSupabaseClient();
-  await supabase.auth.signOut();
+  const { error } = await supabase.auth.signOut({ scope: "local" });
+  if (error) {
+    console.error("[actions/workspace] Local sign-out warning:", error.message);
+  }
 
   const cookieStore = await cookies();
-  cookieStore.delete(ACTIVE_BUSINESS_COOKIE);
+  cookieStore.set(
+    ACTIVE_BUSINESS_COOKIE,
+    "",
+    getClearedActiveBusinessCookieOptions(),
+  );
 
   redirect("/login");
 }

@@ -17,7 +17,7 @@ async function KnowledgeBaseContent() {
 
   const businessName =
     active.client?.business_name?.trim() || active.clientId;
-  const hasAiInstructions = Boolean(active.client?.ai_instructions?.trim());
+  const hasAiInstructions = Boolean(active.client?.hasAiInstructions);
 
   return (
     <div className="space-y-6">

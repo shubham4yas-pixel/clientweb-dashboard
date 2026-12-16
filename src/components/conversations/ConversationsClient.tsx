@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
+  AlertTriangle,
   ArrowLeft,
   Bot,
   Eye,
@@ -15,12 +16,14 @@ import {
 import { CopyButton } from "@/components/ui/CopyButton";
 import { EmptyState, ErrorBanner } from "@/components/ui/StateBlocks";
 import { StatusBadge } from "@/components/ui/StatusBadge";
+import {
+  DayDividerLabel,
+  RelativeTime,
+} from "@/components/ui/TimestampLabels";
 import type { ConversationThread } from "@/lib/data/dashboard";
 import {
   formatDayKey,
-  formatDayLabel,
   formatMessageTime,
-  formatRelativeTime,
   formatWhatsAppNumber,
   getInitials,
   normalizeMessageRole,
@@ -29,12 +32,16 @@ import {
 interface ConversationsClientProps {
   threads: ConversationThread[];
   initialSelectedWaId?: string | null;
+  isTruncated?: boolean;
+  totalMessageCount?: number | null;
   error?: string | null;
 }
 
 export function ConversationsClient({
   threads,
   initialSelectedWaId = null,
+  isTruncated = false,
+  totalMessageCount = null,
   error = null,
 }: ConversationsClientProps) {
   const router = useRouter();
@@ -128,7 +135,28 @@ export function ConversationsClient({
   }
 
   return (
-    <div className="grid h-[calc(100dvh-13.5rem)] min-h-[32rem] overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] md:grid-cols-12">
+    <div className="space-y-3">
+      {isTruncated ? (
+        <div
+          role="status"
+          className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-950"
+        >
+          <AlertTriangle
+            className="mt-0.5 h-4 w-4 shrink-0 text-amber-700"
+            aria-hidden="true"
+          />
+          <span>
+            Safety limit reached: displaying conversations from the newest
+            50,000 messages
+            {typeof totalMessageCount === "number"
+              ? ` out of ${totalMessageCount.toLocaleString("en-US")} total`
+              : ""}
+            . Older threads or messages may be omitted.
+          </span>
+        </div>
+      ) : null}
+
+      <div className="grid h-[calc(100dvh-13.5rem)] min-h-[32rem] overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] md:grid-cols-12">
       {/* Left pane: customer / thread list */}
       <section
         aria-label="Conversation threads"
@@ -220,7 +248,7 @@ export function ConversationsClient({
                           {displayTitle}
                         </p>
                         <span className="shrink-0 text-[11px] text-slate-500 tabular-nums">
-                          {formatRelativeTime(thread.lastMessageAt)}
+                          <RelativeTime iso={thread.lastMessageAt} />
                         </span>
                       </div>
                       {thread.customerName ? (
@@ -356,15 +384,14 @@ export function ConversationsClient({
                 const prevDay = prev ? formatDayKey(prev.created_at) : null;
                 const showDateDivider = currentDay !== prevDay;
                 const normalizedRole = normalizeMessageRole(msg.role);
-                const msgKey =
-                  msg.wa_message_id || `${msg.created_at}-${index}`;
+                const msgKey = `${msg.wa_message_id ?? msg.created_at}-${index}`;
 
                 return (
                   <div key={msgKey} className="space-y-3">
                     {showDateDivider ? (
                       <div className="flex justify-center">
                         <span className="rounded-full border border-slate-200 bg-white px-3 py-0.5 text-[11px] font-medium text-slate-600 shadow-2xs">
-                          {formatDayLabel(msg.created_at)}
+                          <DayDividerLabel iso={msg.created_at} />
                         </span>
                       </div>
                     ) : null}
@@ -442,6 +469,7 @@ export function ConversationsClient({
           </>
         )}
       </section>
+      </div>
     </div>
   );
 }

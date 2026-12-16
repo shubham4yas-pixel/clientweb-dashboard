@@ -17,9 +17,9 @@ import { updateBusinessNameAction } from "@/app/actions/business";
 import { Card } from "@/components/ui/BrandLogo";
 import { CopyButton } from "@/components/ui/CopyButton";
 import { StatusBadge } from "@/components/ui/StatusBadge";
+import type { BusinessMemberSummary } from "@/lib/data/dashboard";
 import { formatDateTime, formatRoleLabel } from "@/lib/formatters";
 import type {
-  BusinessUserRecord,
   ClientSettingsRecord,
   JsonValue,
 } from "@/types/database";
@@ -30,9 +30,8 @@ interface BusinessSettingsFormProps {
   whatsappPhoneNumberId: string | null;
   createdAt: string | null;
   canEdit: boolean;
-  currentUserId: string;
   settings: ClientSettingsRecord | null;
-  members: BusinessUserRecord[];
+  members: BusinessMemberSummary[];
   membersError: string | null;
 }
 
@@ -73,7 +72,6 @@ export function BusinessSettingsForm({
   whatsappPhoneNumberId,
   createdAt,
   canEdit,
-  currentUserId,
   settings,
   members,
   membersError,
@@ -386,7 +384,7 @@ export function BusinessSettingsForm({
               <thead>
                 <tr className="border-b border-slate-200 text-slate-500">
                   <th scope="col" className="py-2.5 pr-4 font-semibold">
-                    Auth User ID
+                    Member Identifier
                   </th>
                   <th scope="col" className="px-4 py-2.5 font-semibold">
                     Role
@@ -397,35 +395,32 @@ export function BusinessSettingsForm({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {members.map((member) => {
-                  const isYou = member.user_id === currentUserId;
-                  return (
-                    <tr key={member.id}>
-                      <td className="py-3 pr-4 font-mono text-slate-800">
-                        <span>{member.user_id}</span>
-                        {isYou ? (
-                          <span className="ml-2 rounded-full bg-blue-50 px-2 py-0.5 font-sans text-[11px] font-semibold text-blue-700">
-                            You
-                          </span>
-                        ) : null}
-                      </td>
-                      <td className="px-4 py-3">
-                        <StatusBadge
-                          label={formatRoleLabel(member.role)}
-                          tone={
-                            member.role.toLowerCase() === "owner"
-                              ? "info"
-                              : "neutral"
-                          }
-                          withIcon={false}
-                        />
-                      </td>
-                      <td className="pl-4 py-3 text-slate-600">
-                        {formatDateTime(member.created_at)}
-                      </td>
-                    </tr>
-                  );
-                })}
+                {members.map((member) => (
+                  <tr key={member.id}>
+                    <td className="py-3 pr-4 font-mono text-slate-800">
+                      <span>{member.maskedUserId}</span>
+                      {member.isCurrentUser ? (
+                        <span className="ml-2 rounded-full bg-blue-50 px-2 py-0.5 font-sans text-[11px] font-semibold text-blue-700">
+                          You
+                        </span>
+                      ) : null}
+                    </td>
+                    <td className="px-4 py-3">
+                      <StatusBadge
+                        label={formatRoleLabel(member.role)}
+                        tone={
+                          member.role.toLowerCase() === "owner"
+                            ? "info"
+                            : "neutral"
+                        }
+                        withIcon={false}
+                      />
+                    </td>
+                    <td className="pl-4 py-3 text-slate-600">
+                      {formatDateTime(member.createdAt)}
+                    </td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>

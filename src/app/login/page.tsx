@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { Bot, MessageSquare, ShieldCheck } from "lucide-react";
 import { LoginForm } from "@/components/auth/LoginForm";
 import { BrandLogo } from "@/components/ui/BrandLogo";
+import { sanitizeRelativePath } from "@/lib/security/redirect";
 import { getSupabaseEnv } from "@/lib/supabase/env";
 
 export const metadata: Metadata = {
@@ -17,10 +18,7 @@ async function LoginContent({
   const params = await searchParams;
   const { isConfigured } = getSupabaseEnv();
 
-  const nextPath =
-    params.next && params.next.startsWith("/") && !params.next.startsWith("//")
-      ? params.next
-      : "/overview";
+  const nextPath = sanitizeRelativePath(params.next, "/overview");
 
   const initialError =
     params.error === "auth_callback_failed"

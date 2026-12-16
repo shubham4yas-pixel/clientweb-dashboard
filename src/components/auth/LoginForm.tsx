@@ -11,7 +11,9 @@ import {
   Lock,
   Mail,
 } from "lucide-react";
+import { clearActiveBusinessCookieAction } from "@/app/actions/workspace";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
+import { sanitizeRelativePath } from "@/lib/security/redirect";
 
 interface LoginFormProps {
   isSupabaseConfigured: boolean;
@@ -53,10 +55,13 @@ export function LoginForm({
         return;
       }
 
-      const target =
-        nextPath.startsWith("/") && !nextPath.startsWith("//")
-          ? nextPath
-          : "/overview";
+      try {
+        await clearActiveBusinessCookieAction();
+      } catch {
+        // Server-side workspace resolution also validates membership for any cookie.
+      }
+
+      const target = sanitizeRelativePath(nextPath, "/overview");
       router.replace(target);
       router.refresh();
     } catch (err) {

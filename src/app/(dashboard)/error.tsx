@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import Link from "next/link";
 import { AlertTriangle, RotateCcw } from "lucide-react";
 
@@ -10,6 +11,13 @@ export default function DashboardError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  useEffect(() => {
+    console.error(
+      "[dashboard] Route error boundary caught an unexpected error.",
+      error.digest ? `digest=${error.digest}` : "",
+    );
+  }, [error.digest]);
+
   return (
     <div className="mx-auto mt-10 max-w-lg rounded-2xl border border-rose-200 bg-white p-8 text-center shadow-xs">
       <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-rose-50 text-rose-600">
@@ -19,9 +27,14 @@ export default function DashboardError({
         Something went wrong
       </h1>
       <p className="mt-2 text-sm text-slate-600">
-        {error.message ||
-          "An unexpected error occurred while rendering this workspace view."}
+        An unexpected error occurred while rendering this workspace view. Please
+        try again or return to Overview.
       </p>
+      {error.digest ? (
+        <p className="mt-2 font-mono text-xs text-slate-400">
+          Reference: {error.digest}
+        </p>
+      ) : null}
       <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
         <button
           type="button"

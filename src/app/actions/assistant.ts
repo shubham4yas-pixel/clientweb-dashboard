@@ -18,6 +18,12 @@ export interface UpdateAiAssistantResult {
   updatedAt?: string;
 }
 
+function revalidateAssistantRoutes() {
+  revalidatePath("/ai-assistant");
+  revalidatePath("/overview");
+  revalidatePath("/business-settings");
+}
+
 /**
  * Saves AI Assistant configuration across `clients` and `client_settings`
  * for an authenticated member with verified business access.
@@ -25,13 +31,31 @@ export interface UpdateAiAssistantResult {
 export async function updateAiAssistantAction(
   input: UpdateAiAssistantInput,
 ): Promise<UpdateAiAssistantResult> {
-  const clientId = input.clientId.trim();
-  const aiInstructions = input.aiInstructions.trim();
-  const businessType = input.businessType.trim();
-  const responseScope = input.responseScope.trim();
-  const fallbackMessage = input.fallbackMessage.trim();
+  if (!input || typeof input !== "object") {
+    return { ok: false, message: "Invalid request payload." };
+  }
 
-  if (!clientId) {
+  const candidate = input as Partial<UpdateAiAssistantInput>;
+  if (
+    typeof candidate.clientId !== "string" ||
+    typeof candidate.aiInstructions !== "string" ||
+    typeof candidate.businessType !== "string" ||
+    typeof candidate.responseScope !== "string" ||
+    typeof candidate.fallbackMessage !== "string"
+  ) {
+    return {
+      ok: false,
+      message: "Invalid AI Assistant settings payload.",
+    };
+  }
+
+  const clientId = candidate.clientId.trim();
+  const aiInstructions = candidate.aiInstructions.trim();
+  const businessType = candidate.businessType.trim();
+  const responseScope = candidate.responseScope.trim();
+  const fallbackMessage = candidate.fallbackMessage.trim();
+
+  if (!clientId || clientId.length > 128) {
     return { ok: false, message: "No active business workspace selected." };
   }
   if (aiInstructions.length > 10000) {
@@ -79,7 +103,18 @@ export async function updateAiAssistantAction(
     .eq("client_id", clientId)
     .maybeSingle();
 
-  if (membershipError || !membership) {
+  if (membershipError) {
+    console.error(
+      "[actions/assistant] Membership lookup failed:",
+      membershipError.message,
+    );
+    return {
+      ok: false,
+      message: "Unable to verify workspace permissions. Please try again.",
+    };
+  }
+
+  if (!membership) {
     return {
       ok: false,
       message: "You are not authorized to modify settings for this business.",
@@ -93,19 +128,44 @@ export async function updateAiAssistantAction(
     };
   }
 
+  // Snapshot current instructions so we can safely roll back if client_settings fails.
+  const { data: previousClient, error: previousClientError } = await supabase
+    .from("clients")
+    .select("ai_instructions")
+    .eq("id", clientId)
+    .maybeSingle();
+
+  if (previousClientError || !previousClient) {
+    if (previousClientError) {
+      console.error(
+        "[actions/assistant] Failed to read current client state:",
+        previousClientError.message,
+      );
+    }
+    return {
+      ok: false,
+      message: "Unable to load current business record. Please try again.",
+    };
+  }
+
+  const nextInstructions = aiInstructions.length > 0 ? aiInstructions : null;
+
   const { data: updatedClient, error: clientUpdateError } = await supabase
     .from("clients")
-    .update({
-      ai_instructions: aiInstructions.length > 0 ? aiInstructions : null,
-    })
+    .update({ ai_instructions: nextInstructions })
     .eq("id", clientId)
     .select("id")
     .maybeSingle();
 
   if (clientUpdateError) {
+    console.error(
+      "[actions/assistant] Failed to update clients.ai_instructions:",
+      clientUpdateError.message,
+    );
     return {
       ok: false,
-      message: `Failed to update business instructions: ${clientUpdateError.message}`,
+      message:
+        "Unable to update business instructions. Please verify permissions and try again.",
     };
   }
 
@@ -113,9 +173,27 @@ export async function updateAiAssistantAction(
     return {
       ok: false,
       message:
-        "Unable to update clients record. Check your Supabase RLS UPDATE policy for clients.",
+        "Unable to update business instructions due to database permission restrictions.",
     };
   }
+
+  const rollbackClientInstructions = async (): Promise<boolean> => {
+    const { data: reverted, error: rollbackError } = await supabase
+      .from("clients")
+      .update({ ai_instructions: previousClient.ai_instructions })
+      .eq("id", clientId)
+      .select("id")
+      .maybeSingle();
+
+    if (rollbackError || !reverted) {
+      console.error(
+        "[actions/assistant] Compensating rollback of clients.ai_instructions failed:",
+        rollbackError?.message ?? "No row updated",
+      );
+      return false;
+    }
+    return true;
+  };
 
   const nowIso = new Date().toISOString();
 
@@ -126,9 +204,17 @@ export async function updateAiAssistantAction(
     .maybeSingle();
 
   if (settingsLookupError) {
+    console.error(
+      "[actions/assistant] Failed to check client_settings:",
+      settingsLookupError.message,
+    );
+    const rolledBack = await rollbackClientInstructions();
+    revalidateAssistantRoutes();
     return {
       ok: false,
-      message: `Failed to check existing client settings: ${settingsLookupError.message}`,
+      message: rolledBack
+        ? "Unable to save AI Assistant settings. No changes were applied."
+        : "Assistant settings failed to save and could not be rolled back. Please refresh and review your settings.",
     };
   }
 
@@ -145,25 +231,24 @@ export async function updateAiAssistantAction(
       .select("updated_at")
       .maybeSingle();
 
-    if (settingsUpdateError) {
+    if (settingsUpdateError || !updatedSettings) {
+      if (settingsUpdateError) {
+        console.error(
+          "[actions/assistant] Failed to update client_settings:",
+          settingsUpdateError.message,
+        );
+      }
+      const rolledBack = await rollbackClientInstructions();
+      revalidateAssistantRoutes();
       return {
         ok: false,
-        message: `Failed to update assistant settings: ${settingsUpdateError.message}`,
+        message: rolledBack
+          ? "Unable to update AI Assistant settings. No changes were applied."
+          : "Settings update partially failed and could not be rolled back. Please refresh and review your instructions.",
       };
     }
 
-    if (!updatedSettings) {
-      return {
-        ok: false,
-        message:
-          "Unable to update client_settings record. Check your Supabase RLS UPDATE policy.",
-      };
-    }
-
-    revalidatePath("/ai-assistant");
-    revalidatePath("/overview");
-    revalidatePath("/business-settings");
-
+    revalidateAssistantRoutes();
     return {
       ok: true,
       message: "AI Assistant settings saved successfully.",
@@ -184,16 +269,23 @@ export async function updateAiAssistantAction(
     .maybeSingle();
 
   if (settingsInsertError || !insertedSettings) {
+    if (settingsInsertError) {
+      console.error(
+        "[actions/assistant] Failed to insert client_settings:",
+        settingsInsertError.message,
+      );
+    }
+    const rolledBack = await rollbackClientInstructions();
+    revalidateAssistantRoutes();
     return {
       ok: false,
-      message: `Failed to create assistant settings: ${settingsInsertError?.message ?? "RLS policy prevented insert."}`,
+      message: rolledBack
+        ? "Unable to create AI Assistant settings. No changes were applied."
+        : "Settings creation partially failed and could not be rolled back. Please refresh and review your instructions.",
     };
   }
 
-  revalidatePath("/ai-assistant");
-  revalidatePath("/overview");
-  revalidatePath("/business-settings");
-
+  revalidateAssistantRoutes();
   return {
     ok: true,
     message: "AI Assistant settings created and saved.",

@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import {
+  AlertTriangle,
   ArrowRight,
   Bot,
   MessageSquare,
@@ -14,11 +15,11 @@ import { Card } from "@/components/ui/BrandLogo";
 import { PageSkeleton } from "@/components/ui/Skeletons";
 import { EmptyState, ErrorBanner, PageHeader } from "@/components/ui/StateBlocks";
 import { StatusBadge } from "@/components/ui/StatusBadge";
+import { RelativeTime } from "@/components/ui/TimestampLabels";
 import { getWorkspaceContext } from "@/lib/auth/workspace";
 import { getOverviewData } from "@/lib/data/dashboard";
 import {
   formatDateTime,
-  formatRelativeTime,
   formatWhatsAppNumber,
   getInitials,
 } from "@/lib/formatters";
@@ -74,7 +75,7 @@ async function OverviewContent() {
   const data = await getOverviewData(active.clientId);
 
   const phoneNumberId = client?.whatsapp_phone_number_id?.trim() || null;
-  const hasInstructions = Boolean(client?.ai_instructions?.trim());
+  const hasInstructions = Boolean(client?.hasAiInstructions);
   const settings = data.clientSettings;
   const configuredFields = [
     hasInstructions,
@@ -115,6 +116,26 @@ async function OverviewContent() {
           title="Could not load workspace metrics"
           message={data.error}
         />
+      ) : null}
+
+      {data.isTruncated ? (
+        <div
+          role="status"
+          className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-950"
+        >
+          <AlertTriangle
+            className="mt-0.5 h-4 w-4 shrink-0 text-amber-700"
+            aria-hidden="true"
+          />
+          <span>
+            Showing distinct conversations, customers, and recent threads from
+            the safety cap of the newest records
+            {typeof data.totalMessageCount === "number"
+              ? ` (${data.totalMessageCount.toLocaleString("en-US")} total messages stored)`
+              : ""}
+            . Distinct totals may be incomplete.
+          </span>
+        </div>
       ) : null}
 
       {/* Core metrics grid */}
@@ -240,7 +261,7 @@ async function OverviewContent() {
                       </div>
                       <div className="shrink-0 text-right">
                         <p className="text-xs font-medium text-slate-500 tabular-nums">
-                          {formatRelativeTime(thread.lastMessageAt)}
+                          <RelativeTime iso={thread.lastMessageAt} />
                         </p>
                         <p className="mt-1 text-[11px] text-slate-400 tabular-nums">
                           {thread.messageCount}{" "}

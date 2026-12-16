@@ -39,6 +39,7 @@ async function BusinessSettingsContent() {
       ) : null}
 
       <BusinessSettingsForm
+        key={active.clientId}
         clientId={active.clientId}
         initialBusinessName={initialBusinessName}
         whatsappPhoneNumberId={
@@ -46,7 +47,6 @@ async function BusinessSettingsContent() {
         }
         createdAt={active.client?.created_at ?? null}
         canEdit={canEdit}
-        currentUserId={workspace.user.id}
         settings={settingsResult.settings}
         members={membersResult.members}
         membersError={membersResult.error}

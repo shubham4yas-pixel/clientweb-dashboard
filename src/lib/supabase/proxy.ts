@@ -1,5 +1,10 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import {
+  ACTIVE_BUSINESS_COOKIE,
+  getClearedActiveBusinessCookieOptions,
+} from "@/lib/auth/constants";
+import { sanitizeRelativePath } from "@/lib/security/redirect";
 import type { Database } from "@/types/database";
 import { getSupabaseEnv } from "./env";
 
@@ -15,11 +20,8 @@ function getSafeNextPath(pathname: string, search: string): string | null {
   if (pathname === "/" || isPublicPath(pathname)) {
     return null;
   }
-  const candidate = `${pathname}${search}`;
-  if (!candidate.startsWith("/") || candidate.startsWith("//")) {
-    return null;
-  }
-  return candidate;
+  const safe = sanitizeRelativePath(`${pathname}${search}`, "");
+  return safe || null;
 }
 
 function redirectWithCookies(
@@ -71,6 +73,14 @@ export async function updateSessionAndProtectRoutes(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
+  if (!user && request.cookies.has(ACTIVE_BUSINESS_COOKIE)) {
+    supabaseResponse.cookies.set(
+      ACTIVE_BUSINESS_COOKIE,
+      "",
+      getClearedActiveBusinessCookieOptions(),
+    );
+  }
+
   if (!user && !isPublicPath(pathname)) {
     const loginUrl = new URL("/login", request.url);
     const nextPath = getSafeNextPath(pathname, search);
@@ -80,7 +90,10 @@ export async function updateSessionAndProtectRoutes(request: NextRequest) {
     return redirectWithCookies(loginUrl, supabaseResponse);
   }
 
-  if (user && (pathname === "/login" || pathname === "/")) {
+  const isNavigationRequest =
+    request.method === "GET" || request.method === "HEAD";
+
+  if (user && isNavigationRequest && (pathname === "/login" || pathname === "/")) {
     return redirectWithCookies(
       new URL("/overview", request.url),
       supabaseResponse,

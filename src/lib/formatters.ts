@@ -139,3 +139,12 @@ export function getInitials(nameOrPhone: string): string {
   }
   return `${parts[0][0] ?? ""}${parts[1][0] ?? ""}`.toUpperCase();
 }
+
+export function maskUserId(userId: string | null | undefined): string {
+  const trimmed = (userId ?? "").trim();
+  if (!trimmed) return "Unknown user";
+  if (trimmed.length <= 10) {
+    return `${trimmed.slice(0, 2)}••••${trimmed.slice(-2)}`;
+  }
+  return `${trimmed.slice(0, 6)}••••${trimmed.slice(-4)}`;
+}

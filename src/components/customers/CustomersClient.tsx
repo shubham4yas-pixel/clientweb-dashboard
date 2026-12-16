@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
+  AlertTriangle,
   ArrowUpRight,
   Brain,
   MessageSquare,
@@ -15,10 +16,10 @@ import { Card } from "@/components/ui/BrandLogo";
 import { CopyButton } from "@/components/ui/CopyButton";
 import { EmptyState, ErrorBanner } from "@/components/ui/StateBlocks";
 import { StatusBadge } from "@/components/ui/StatusBadge";
+import { RelativeTime } from "@/components/ui/TimestampLabels";
 import type { CustomerDirectoryItem } from "@/lib/data/dashboard";
 import {
   formatDateTime,
-  formatRelativeTime,
   formatWhatsAppNumber,
   getInitials,
 } from "@/lib/formatters";
@@ -26,12 +27,16 @@ import {
 interface CustomersClientProps {
   customers: CustomerDirectoryItem[];
   memoryOnlyCount: number;
+  isTruncated?: boolean;
+  totalMessageCount?: number | null;
   error?: string | null;
 }
 
 export function CustomersClient({
   customers,
   memoryOnlyCount,
+  isTruncated = false,
+  totalMessageCount = null,
   error = null,
 }: CustomersClientProps) {
   const [query, setQuery] = useState("");
@@ -111,6 +116,26 @@ export function CustomersClient({
 
   return (
     <div className="space-y-4">
+      {isTruncated ? (
+        <div
+          role="status"
+          className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-950"
+        >
+          <AlertTriangle
+            className="mt-0.5 h-4 w-4 shrink-0 text-amber-700"
+            aria-hidden="true"
+          />
+          <span>
+            Safety limit reached: showing customers derived from the newest
+            records
+            {typeof totalMessageCount === "number"
+              ? ` (${totalMessageCount.toLocaleString("en-US")} total messages stored)`
+              : ""}
+            . Earlier customers may not be listed.
+          </span>
+        </div>
+      ) : null}
+
       {/* Toolbar */}
       <Card className="p-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -296,7 +321,7 @@ export function CustomersClient({
 
                         <td className="px-5 py-4 align-top">
                           <p className="text-xs font-medium text-slate-800">
-                            {formatRelativeTime(customer.lastInteraction)}
+                            <RelativeTime iso={customer.lastInteraction} />
                           </p>
                           <p className="mt-0.5 text-[11px] text-slate-500">
                             {formatDateTime(customer.lastInteraction)}
@@ -371,7 +396,7 @@ export function CustomersClient({
                       </div>
                     </div>
                     <span className="shrink-0 text-xs text-slate-500">
-                      {formatRelativeTime(customer.lastInteraction)}
+                      <RelativeTime iso={customer.lastInteraction} />
                     </span>
                   </div>
 
@@ -483,7 +508,7 @@ export function CustomersClient({
                 />
                 {selectedCustomer.memoryUpdatedAt ? (
                   <StatusBadge
-                    label={`Memory updated ${formatRelativeTime(selectedCustomer.memoryUpdatedAt)}`}
+                    label={`Memory updated ${formatDateTime(selectedCustomer.memoryUpdatedAt)}`}
                     tone="info"
                   />
                 ) : null}

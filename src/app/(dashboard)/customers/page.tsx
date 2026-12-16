@@ -25,8 +25,11 @@ async function CustomersContent() {
       />
 
       <CustomersClient
+        key={active.clientId}
         customers={data.customers}
         memoryOnlyCount={data.memoryOnlyCount}
+        isTruncated={data.isTruncated}
+        totalMessageCount={data.totalMessageCount}
         error={data.error}
       />
     </div>

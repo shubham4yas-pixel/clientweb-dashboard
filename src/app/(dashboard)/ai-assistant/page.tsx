@@ -4,7 +4,7 @@ import { AiAssistantForm } from "@/components/assistant/AiAssistantForm";
 import { PageSkeleton } from "@/components/ui/Skeletons";
 import { ErrorBanner, PageHeader } from "@/components/ui/StateBlocks";
 import { canManageBusinessSettings, getWorkspaceContext } from "@/lib/auth/workspace";
-import { getClientSettingsData } from "@/lib/data/dashboard";
+import { getAiAssistantConfigData } from "@/lib/data/dashboard";
 
 export const metadata: Metadata = {
   title: "AI Assistant",
@@ -15,7 +15,9 @@ async function AiAssistantContent() {
   const active = workspace.activeMembership;
   if (!active) return null;
 
-  const { settings, error } = await getClientSettingsData(active.clientId);
+  const { aiInstructions, settings, error } = await getAiAssistantConfigData(
+    active.clientId,
+  );
   const canEdit = canManageBusinessSettings(active.role);
   const businessName =
     active.client?.business_name?.trim() || active.clientId;
@@ -29,16 +31,17 @@ async function AiAssistantContent() {
 
       {error ? (
         <ErrorBanner
-          title="Could not load client_settings"
+          title="Could not load AI Assistant settings"
           message={error}
         />
       ) : null}
 
       <AiAssistantForm
+        key={active.clientId}
         clientId={active.clientId}
         businessName={businessName}
         canEdit={canEdit}
-        initialAiInstructions={active.client?.ai_instructions ?? ""}
+        initialAiInstructions={aiInstructions}
         initialBusinessType={settings?.business_type ?? ""}
         initialResponseScope={settings?.response_scope ?? ""}
         initialFallbackMessage={settings?.fallback_message ?? ""}

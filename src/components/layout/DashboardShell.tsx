@@ -5,6 +5,7 @@ import { Building2, LogOut, X } from "lucide-react";
 import { signOutAction } from "@/app/actions/workspace";
 import { ErrorBanner } from "@/components/ui/StateBlocks";
 import type { WorkspaceContext } from "@/lib/auth/workspace";
+import { maskUserId } from "@/lib/formatters";
 import { SidebarNav } from "./SidebarNav";
 import { TopNavbar } from "./TopNavbar";
 
@@ -117,7 +118,7 @@ export function DashboardShell({ workspace, children }: DashboardShellProps) {
               <p className="mt-2 text-sm text-slate-600">
                 Your account (
                 <span className="font-medium text-slate-800">
-                  {workspace.user.email || workspace.user.id}
+                  {workspace.user.email || maskUserId(workspace.user.id)}
                 </span>
                 ) is signed in, but no permitted membership was found in{" "}
                 <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-xs text-slate-800">

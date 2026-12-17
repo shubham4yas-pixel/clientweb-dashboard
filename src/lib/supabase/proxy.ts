@@ -13,6 +13,12 @@ const PUBLIC_PREFIXES = [
   "/auth/callback",
   "/auth/error",
   "/contact",
+  "/terms",
+  "/privacy",
+  "/acceptable-use",
+  "/cookies",
+  "/dpa",
+  "/subprocessors",
   "/api/demo-request",
   "/api/health",
   "/opengraph-image",
@@ -57,6 +63,12 @@ export async function updateSessionAndProtectRoutes(request: NextRequest) {
     pathname === "/" ||
     pathname === "/contact" ||
     pathname.startsWith("/contact/") ||
+    pathname === "/terms" ||
+    pathname === "/privacy" ||
+    pathname === "/acceptable-use" ||
+    pathname === "/cookies" ||
+    pathname === "/dpa" ||
+    pathname === "/subprocessors" ||
     pathname === "/api/demo-request" ||
     pathname === "/api/health"
   ) {

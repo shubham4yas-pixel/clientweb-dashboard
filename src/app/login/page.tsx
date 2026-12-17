@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Layers, MessageSquare, Workflow } from "lucide-react";
 import { LoginForm } from "@/components/auth/LoginForm";
 import { BrandLogo } from "@/components/ui/BrandLogo";
@@ -172,8 +173,28 @@ export default function LoginPage({
             </Suspense>
           </div>
 
-          <p className="px-2 text-center text-xs leading-relaxed text-[var(--cw-muted)] md:hidden">
-            Workspace access verified per member.
+          <p className="px-2 text-center text-xs leading-relaxed text-[var(--cw-muted)]">
+            Workspace access verified per member ·{" "}
+            <Link
+              href="/terms"
+              className="underline underline-offset-2 hover:text-[var(--cw-ink)]"
+            >
+              Terms
+            </Link>{" "}
+            ·{" "}
+            <Link
+              href="/privacy"
+              className="underline underline-offset-2 hover:text-[var(--cw-ink)]"
+            >
+              Privacy
+            </Link>{" "}
+            ·{" "}
+            <Link
+              href="/acceptable-use"
+              className="underline underline-offset-2 hover:text-[var(--cw-ink)]"
+            >
+              Acceptable Use
+            </Link>
           </p>
         </div>
       </main>

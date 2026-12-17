@@ -7,6 +7,7 @@ import {
   type FocusEvent,
   type FormEvent,
 } from "react";
+import Link from "next/link";
 import {
   AlertCircle,
   ArrowRight,
@@ -555,8 +556,23 @@ export function DemoRequestForm() {
       </div>
 
       <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-xs text-[var(--cw-muted)]">
+        <p className="text-xs leading-relaxed text-[var(--cw-muted)]">
           Requests are validated server-side with spam &amp; rate-limit checks.
+          View our{" "}
+          <Link
+            href="/terms"
+            className="font-medium text-blue-600 underline underline-offset-2 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300"
+          >
+            Terms
+          </Link>{" "}
+          and{" "}
+          <Link
+            href="/privacy"
+            className="font-medium text-blue-600 underline underline-offset-2 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300"
+          >
+            Privacy Policy
+          </Link>
+          .
         </p>
 
         <button

@@ -9,8 +9,8 @@ export function MarketingFooter() {
       className="border-t border-white/10 text-slate-300"
     >
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8 lg:py-16">
-        <div className="grid gap-10 md:grid-cols-12">
-          <div className="space-y-4 md:col-span-5">
+        <div className="grid gap-10 lg:grid-cols-12">
+          <div className="space-y-4 lg:col-span-4">
             <BrandLogo variant="light" showSubtitle />
             <p className="cw-text-pretty max-w-sm text-sm leading-relaxed text-slate-300/90">
               A unified customer communication and business automation platform
@@ -19,7 +19,7 @@ export function MarketingFooter() {
             </p>
           </div>
 
-          <div className="grid grid-cols-2 gap-8 sm:grid-cols-3 md:col-span-7">
+          <div className="grid grid-cols-2 gap-8 sm:grid-cols-4 lg:col-span-8">
             <div className="space-y-3">
               <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
                 Product
@@ -87,6 +87,62 @@ export function MarketingFooter() {
                     className="transition-colors hover:text-white"
                   >
                     Contact Us
+                  </Link>
+                </li>
+              </ul>
+            </div>
+
+            <div className="space-y-3">
+              <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                Legal
+              </p>
+              <ul className="space-y-2.5 text-sm">
+                <li>
+                  <Link
+                    href="/terms"
+                    className="transition-colors hover:text-white"
+                  >
+                    Terms &amp; Conditions
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    href="/privacy"
+                    className="transition-colors hover:text-white"
+                  >
+                    Privacy Policy
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    href="/acceptable-use"
+                    className="transition-colors hover:text-white"
+                  >
+                    Acceptable Use
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    href="/cookies"
+                    className="transition-colors hover:text-white"
+                  >
+                    Cookie Policy
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    href="/dpa"
+                    className="transition-colors hover:text-white"
+                  >
+                    Data Processing Addendum
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    href="/subprocessors"
+                    className="transition-colors hover:text-white"
+                  >
+                    Subprocessors
                   </Link>
                 </li>
               </ul>

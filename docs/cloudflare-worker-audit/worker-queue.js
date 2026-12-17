@@ -22,11 +22,34 @@ const DEFAULT_FALLBACK =
 const MAX_WEBHOOK_BYTES = 256 * 1024; // 256 KB
 const MAX_MESSAGES_PER_WEBHOOK = 50;
 const MAX_MESSAGE_TEXT_CHARS = 4096;
+const NON_TEXT_FALLBACK_REPLY =
+  "Thanks for your message! I can currently only read text messages. Please send your question as text and I'll be glad to help.";
+const SUPPORTED_NON_TEXT_TYPES = new Set([
+  'image',
+  'audio',
+  'voice',
+  'video',
+  'document',
+  'sticker',
+  'location',
+  'contacts',
+  'order'
+]);
 
 const DEFAULT_SUPABASE_TIMEOUT_MS = 8000;
 const DEFAULT_GROQ_MEMORY_TIMEOUT_MS = 6000;
 const DEFAULT_GROQ_REPLY_TIMEOUT_MS = 18000;
 const DEFAULT_META_TIMEOUT_MS = 10000;
+const DEFAULT_MONITOR_WINDOW_MINUTES = 15;
+const DEFAULT_FAILURE_ALERT_THRESHOLD = 3;
+const DEFAULT_ALERT_COOLDOWN_MINUTES = 60;
+
+// Best-effort in-isolate cooldown cache; Worker isolates recycle across invocations,
+// while disjoint [sinceIso, untilIso) buckets prevent boundary double-alerts for job/lead rows.
+const monitoringAlertCache = {
+  fingerprint: null,
+  alertedAtMs: 0
+};
 
 const JOB_LEASE_SECONDS = 90;
 const MAX_QUEUE_RETRIES = 5;
@@ -146,6 +169,38 @@ function sanitizeErrorSummary(err) {
   }
   const msg = String(err?.message || err || 'Unknown error');
   return msg.slice(0, 180);
+}
+
+function safeAckMessage(message) {
+  try {
+    if (typeof message?.ack === 'function') {
+      message.ack();
+    }
+  } catch (err) {
+    console.warn(
+      JSON.stringify({
+        event: 'queue_ack_warning',
+        messageId: message?.id || null,
+        reason: sanitizeErrorSummary(err)
+      })
+    );
+  }
+}
+
+function safeRetryMessage(message, delaySeconds = BASE_RETRY_DELAY_SECONDS) {
+  try {
+    if (typeof message?.retry === 'function') {
+      message.retry({ delaySeconds });
+    }
+  } catch (err) {
+    console.warn(
+      JSON.stringify({
+        event: 'queue_retry_warning',
+        messageId: message?.id || null,
+        reason: sanitizeErrorSummary(err)
+      })
+    );
+  }
 }
 
 async function fetchWithTimeout(
@@ -341,6 +396,75 @@ function extractIncomingTextMessages(payload) {
   return messages;
 }
 
+function extractIncomingNonTextMessages(payload) {
+  const messages = [];
+
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+    return messages;
+  }
+
+  const entries = Array.isArray(payload.entry) ? payload.entry : [];
+
+  for (const entry of entries) {
+    const changes = Array.isArray(entry?.changes) ? entry.changes : [];
+
+    for (const change of changes) {
+      const phoneNumberId = String(
+        change?.value?.metadata?.phone_number_id || ''
+      ).trim();
+
+      if (!phoneNumberId) continue;
+
+      const rawMessages = Array.isArray(change?.value?.messages)
+        ? change.value.messages
+        : [];
+
+      for (const msg of rawMessages) {
+        const msgType = typeof msg?.type === 'string' ? msg.type.trim().toLowerCase() : '';
+        if (!msgType || msgType === 'text') continue;
+
+        const waId = typeof msg?.from === 'string' ? msg.from.trim() : '';
+        const waMessageId = typeof msg?.id === 'string' ? msg.id.trim() : '';
+        if (!waId || !waMessageId) continue;
+
+        if (!SUPPORTED_NON_TEXT_TYPES.has(msgType)) {
+          console.info(
+            JSON.stringify({
+              event: 'webhook_ignored_message_type',
+              phoneNumberId,
+              messageType: msgType
+            })
+          );
+          continue;
+        }
+
+        messages.push({
+          waId,
+          waMessageId,
+          text: `[Non-text WhatsApp message: ${msgType}]`,
+          messageType: 'non_text',
+          rawType: msgType,
+          phoneNumberId
+        });
+
+        if (messages.length > MAX_MESSAGES_PER_WEBHOOK) {
+          throw new WorkerError(
+            `Webhook exceeded maximum of ${MAX_MESSAGES_PER_WEBHOOK} messages`,
+            {
+              status: 413,
+              service: 'webhook',
+              retryable: false,
+              code: 'too_many_messages'
+            }
+          );
+        }
+      }
+    }
+  }
+
+  return messages;
+}
+
 function validateQueuePayload(body) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
     return { valid: false, reason: 'Queue payload must be an object' };
@@ -378,6 +502,9 @@ function validateQueuePayload(body) {
     return { valid: false, reason: 'Invalid or missing waMessageId' };
   }
 
+  const messageType =
+    body.messageType === 'non_text' ? 'non_text' : 'text';
+
   return {
     valid: true,
     value: {
@@ -386,7 +513,8 @@ function validateQueuePayload(body) {
       clientId,
       phoneNumberId,
       waId,
-      waMessageId
+      waMessageId,
+      messageType
     }
   };
 }
@@ -1154,10 +1282,21 @@ STRICT RESPONSE RULES:
   }
 
   const data = await res.json();
-  return (
-    data?.choices?.[0]?.message?.content?.trim() ||
-    'Sorry, I could not generate a reply.'
-  );
+  const rawContent = data?.choices?.[0]?.message?.content;
+  const trimmedContent = typeof rawContent === 'string' ? rawContent.trim() : '';
+  if (!trimmedContent) {
+    console.warn(
+      JSON.stringify({
+        event: 'groq_empty_reply',
+        clientId: business?.id || null,
+        hasChoices: Array.isArray(data?.choices),
+        choicesCount: Array.isArray(data?.choices) ? data.choices.length : 0
+      })
+    );
+    return 'Sorry, I could not generate a reply.';
+  }
+
+  return trimmedContent;
 }
 
 // --------------------------------------------------
@@ -1252,29 +1391,54 @@ async function handlePermanentQueueFailure({
   }
 
   if (env?.MESSAGE_DLQ && typeof env.MESSAGE_DLQ.send === 'function') {
-    await env.MESSAGE_DLQ.send({
-      version: 1,
-      originalMessageId: message.id || null,
-      jobId: payload?.jobId || null,
-      clientId: payload?.clientId || null,
-      phoneNumberId: payload?.phoneNumberId || null,
-      waMessageId: payload?.waMessageId || null,
-      attempts: Math.max(1, Number(message.attempts) || 1),
-      errorCode,
-      errorMessage,
-      failedAt: new Date().toISOString()
-    });
-    message.ack();
-    return { action: 'dlq_ack', errorCode };
+    try {
+      await env.MESSAGE_DLQ.send({
+        version: 1,
+        originalMessageId: message?.id || null,
+        jobId: payload?.jobId || null,
+        clientId: payload?.clientId || null,
+        phoneNumberId: payload?.phoneNumberId || null,
+        waMessageId: payload?.waMessageId || null,
+        attempts: Math.max(1, Number(message?.attempts) || 1),
+        errorCode,
+        errorMessage,
+        failedAt: new Date().toISOString()
+      });
+      safeAckMessage(message);
+      return { action: 'dlq_ack', errorCode };
+    } catch (dlqErr) {
+      console.error(
+        JSON.stringify({
+          event: 'dlq_send_failed',
+          jobId: payload?.jobId || null,
+          clientId: payload?.clientId || null,
+          errorCode,
+          reason: sanitizeErrorSummary(dlqErr)
+        })
+      );
+      safeRetryMessage(message, BASE_RETRY_DELAY_SECONDS);
+      return { action: 'dlq_send_failed_retry', errorCode };
+    }
   }
 
   // No explicit MESSAGE_DLQ producer binding: rely on Cloudflare Queue consumer
   // retry exhaustion to move the message to its configured dead_letter_queue.
-  message.retry({ delaySeconds: BASE_RETRY_DELAY_SECONDS });
+  safeRetryMessage(message, BASE_RETRY_DELAY_SECONDS);
   return { action: 'retry_for_cf_dlq', errorCode };
 }
 
 async function processQueueMessage(message, env, workerId) {
+  const jobStartedAt = Date.now();
+  const stageLatencyMs = {
+    claimMs: 0,
+    memoryMs: 0,
+    historyMs: 0,
+    groqMs: 0,
+    metaMs: 0,
+    persistMs: 0,
+    totalMs: 0
+  };
+
   const validation = validateQueuePayload(message?.body);
   if (!validation.valid) {
     console.error(
@@ -1312,12 +1476,14 @@ async function processQueueMessage(message, env, workerId) {
   let claimResult = null;
 
   try {
+    const claimStartedAt = Date.now();
     claimResult = await claimWhatsappMessageJob(
       env,
       payload.jobId,
       workerId,
       leaseSeconds
     );
+    stageLatencyMs.claimMs = Date.now() - claimStartedAt;
 
     if (!claimResult.claimed) {
       const status = claimResult.claim_status;
@@ -1331,7 +1497,7 @@ async function processQueueMessage(message, env, workerId) {
             waMessageId: payload.waMessageId
           })
         );
-        message.ack();
+        safeAckMessage(message);
         return { action: 'ack_duplicate_completed', jobId: payload.jobId };
       }
 
@@ -1345,7 +1511,7 @@ async function processQueueMessage(message, env, workerId) {
             delaySeconds
           })
         );
-        message.retry({ delaySeconds });
+        safeRetryMessage(message, delaySeconds);
         return { action: 'retry_contended', claimStatus: status, delaySeconds };
       }
 
@@ -1391,6 +1557,7 @@ async function processQueueMessage(message, env, workerId) {
 
     // Step 1: Ensure incoming user message is saved idempotently.
     if (!claimResult.inbound_message_saved) {
+      const inboundStartedAt = Date.now();
       await saveMessageToSupabase(env, {
         client_id: client.id,
         wa_id: claimResult.wa_id,
@@ -1400,11 +1567,13 @@ async function processQueueMessage(message, env, workerId) {
       });
 
       await recordWhatsappInboundSaved(env, claimResult.job_id, workerId);
+      stageLatencyMs.persistMs += Date.now() - inboundStartedAt;
     }
 
     // Step 2: Partial-failure recovery — if a prior attempt already got Meta 200
     // for the outbound reply, do NOT send a duplicate WhatsApp message.
     if (claimResult.reply_status === 'sent') {
+      const recoveryPersistStartedAt = Date.now();
       if (
         !claimResult.outbound_message_saved &&
         claimResult.pending_reply_text
@@ -1427,6 +1596,8 @@ async function processQueueMessage(message, env, workerId) {
         claimResult.outbound_message_saved ||
           Boolean(claimResult.pending_reply_text)
       );
+      stageLatencyMs.persistMs += Date.now() - recoveryPersistStartedAt;
+      stageLatencyMs.totalMs = Date.now() - jobStartedAt;
 
       if (!completed) {
         throw new WorkerError('Failed to finalize recovered job lease', {
@@ -1442,57 +1613,74 @@ async function processQueueMessage(message, env, workerId) {
           event: 'partial_failure_recovered',
           jobId: claimResult.job_id,
           clientId: client.id,
-          waIdMasked: maskWaId(claimResult.wa_id)
+          waIdMasked: maskWaId(claimResult.wa_id),
+          latencyMs: stageLatencyMs
         })
       );
-      message.ack();
+      safeAckMessage(message);
       return { action: 'ack_recovered', jobId: claimResult.job_id };
     }
 
     // Step 3: Load business settings & customer memory, generate reply, send.
-    const settings = await fetchClientSettings(env, client.id);
-    const existingMemory = await fetchCustomerMemory(
-      env,
-      client.id,
-      claimResult.wa_id
-    );
-    const updatedMemory = await updateCustomerMemory(
-      env,
-      client.id,
-      claimResult.wa_id,
-      claimResult.message_text,
-      existingMemory
-    );
-
     let reply;
     let operation;
+    let updatedMemory = { memory: '', metadata: {} };
 
-    if (isMemoryQuestion(claimResult.message_text)) {
-      reply = buildMemoryAnswer(updatedMemory);
-      operation = 'memory_question';
+    if (payload.messageType === 'non_text') {
+      reply = NON_TEXT_FALLBACK_REPLY;
+      operation = 'non_text_fallback';
     } else {
-      const history = await fetchRecentHistory(
+      const settings = await fetchClientSettings(env, client.id);
+
+      const memoryStartedAt = Date.now();
+      const existingMemory = await fetchCustomerMemory(
+        env,
+        client.id,
+        claimResult.wa_id
+      );
+      updatedMemory = await updateCustomerMemory(
         env,
         client.id,
         claimResult.wa_id,
-        10
+        claimResult.message_text,
+        existingMemory
       );
-      reply = await generateGroqReply(
-        env,
-        history,
-        client,
-        settings,
-        updatedMemory
-      );
-      operation = 'ai_reply';
+      stageLatencyMs.memoryMs = Date.now() - memoryStartedAt;
+
+      if (isMemoryQuestion(claimResult.message_text)) {
+        reply = buildMemoryAnswer(updatedMemory);
+        operation = 'memory_question';
+      } else {
+        const historyStartedAt = Date.now();
+        const history = await fetchRecentHistory(
+          env,
+          client.id,
+          claimResult.wa_id,
+          10
+        );
+        stageLatencyMs.historyMs = Date.now() - historyStartedAt;
+
+        const groqStartedAt = Date.now();
+        reply = await generateGroqReply(
+          env,
+          history,
+          client,
+          settings,
+          updatedMemory
+        );
+        stageLatencyMs.groqMs = Date.now() - groqStartedAt;
+        operation = 'ai_reply';
+      }
     }
 
+    const metaStartedAt = Date.now();
     const waResult = await sendWhatsAppText(
       env,
       claimResult.phone_number_id,
       claimResult.wa_id,
       reply
     );
+    stageLatencyMs.metaMs = Date.now() - metaStartedAt;
 
     const replyWaMessageId = waResult?.messages?.[0]?.id
       ? String(waResult.messages[0].id)
@@ -1501,6 +1689,7 @@ async function processQueueMessage(message, env, workerId) {
     // Immediately persist outbound confirmation before writing assistant row.
     // Note: an unavoidable crash window remains between Meta returning 200 OK
     // and this RPC completing; recording immediately minimizes that window.
+    const persistStartedAt = Date.now();
     try {
       await recordWhatsappReplySent(
         env,
@@ -1535,6 +1724,8 @@ async function processQueueMessage(message, env, workerId) {
       replyWaMessageId,
       true
     );
+    stageLatencyMs.persistMs += Date.now() - persistStartedAt;
+    stageLatencyMs.totalMs = Date.now() - jobStartedAt;
 
     if (!completed) {
       throw new WorkerError('Lost job lease before completion', {
@@ -1555,12 +1746,18 @@ async function processQueueMessage(message, env, workerId) {
         memoryAvailable: Boolean(updatedMemory.memory),
         structuredMemoryAvailable: Boolean(
           Object.keys(updatedMemory.metadata || {}).length
-        )
+        ),
+        latencyMs: stageLatencyMs
       })
     );
 
-    message.ack();
-    return { action: 'ack', jobId: claimResult.job_id, operation };
+    safeAckMessage(message);
+    return {
+      action: 'ack',
+      jobId: claimResult.job_id,
+      operation,
+      latencyMs: stageLatencyMs
+    };
   } catch (err) {
     const isPermanent = err instanceof WorkerError ? !err.retryable : false;
     const retryAfter = err instanceof WorkerError ? err.retryAfterSeconds : null;
@@ -1569,6 +1766,7 @@ async function processQueueMessage(message, env, workerId) {
       claimResult?.claimed &&
       Number(claimResult.retry_count) >= Number(claimResult.max_retries);
     const exhausted = isPermanent || attempt >= maxRetries || dbRetryExhausted;
+    stageLatencyMs.totalMs = Date.now() - jobStartedAt;
 
     console.error(
       JSON.stringify({
@@ -1577,6 +1775,7 @@ async function processQueueMessage(message, env, workerId) {
         clientId: payload.clientId,
         attempt,
         delaySeconds,
+        totalMs: stageLatencyMs.totalMs,
         error: sanitizeErrorSummary(err)
       })
     );
@@ -1612,18 +1811,344 @@ async function processQueueMessage(message, env, workerId) {
       );
     }
 
-    message.retry({ delaySeconds });
+    safeRetryMessage(message, delaySeconds);
     return { action: 'retry', jobId: payload.jobId, delaySeconds };
   }
 }
 
 // --------------------------------------------------
-// 11. CLOUDFLARE WORKER ENTRY POINT (FETCH + QUEUE)
+// 11. MONITORING SWEEP & NON-PII OPS ALERTING
+// --------------------------------------------------
+
+function getHealthSnapshot(env) {
+  const bindings = {
+    supabase: Boolean(env?.SUPABASE_URL && env?.SUPABASE_SECRET_KEY),
+    metaWebhook: Boolean(env?.META_APP_SECRET && env?.WHATSAPP_VERIFY_TOKEN),
+    whatsappApi: Boolean(env?.WHATSAPP_ACCESS_TOKEN),
+    groq: Boolean(env?.GROQ_API_KEY),
+    messageQueue: Boolean(
+      env?.MESSAGE_QUEUE && typeof env.MESSAGE_QUEUE.send === 'function'
+    ),
+    messageDlq: Boolean(
+      env?.MESSAGE_DLQ && typeof env.MESSAGE_DLQ.send === 'function'
+    )
+  };
+
+  const ok =
+    bindings.supabase &&
+    bindings.metaWebhook &&
+    bindings.whatsappApi &&
+    bindings.groq &&
+    bindings.messageQueue;
+
+  return {
+    ok,
+    status: ok ? 'ok' : 'degraded',
+    service: 'clientweb-whatsapp-worker',
+    timestamp: new Date().toISOString(),
+    bindings
+  };
+}
+
+async function fetchRecentFailureRows(env, table, selectCols, filterQuery) {
+  assertCoreEnv(env);
+  const timeoutMs = getPositiveTimeout(
+    env.SUPABASE_TIMEOUT_MS,
+    DEFAULT_SUPABASE_TIMEOUT_MS
+  );
+  const url = `${env.SUPABASE_URL}/rest/v1/${table}?select=${selectCols}&${filterQuery}`;
+  const res = await fetchWithTimeout(
+    env,
+    url,
+    { headers: supabaseHeaders(env) },
+    timeoutMs,
+    'supabase'
+  );
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    throw classifyHttpResponseError('supabase', res, errText);
+  }
+  return res.json();
+}
+
+async function sendOpsAlert(env, digest) {
+  const summaryLines = [
+    `ClientWeb Operations Alert (${digest.windowMinutes}m window)`,
+    `Generated: ${digest.generatedAt}`,
+    `Supabase reachable: ${digest.supabaseReachable ? 'yes' : 'no'}`,
+    `Dead-letter WhatsApp jobs: ${digest.deadLetterCount}`,
+    `Failed WhatsApp jobs: ${digest.failedJobCount}`,
+    `Failed Demo Email notifications: ${digest.failedDemoEmailCount}`,
+    digest.errorCodes.length > 0
+      ? `Error codes: ${digest.errorCodes.map(e => `${e.code} (${e.count})`).join(', ')}`
+      : 'Error codes: none',
+    digest.affectedClientIds.length > 0
+      ? `Affected workspaces: ${digest.affectedClientIds.join(', ')}`
+      : 'Affected workspaces: none'
+  ];
+  const textBody = summaryLines.join('\n');
+
+  const deliveries = [];
+
+  const webhookUrl =
+    typeof env?.OPS_ALERT_WEBHOOK_URL === 'string'
+      ? env.OPS_ALERT_WEBHOOK_URL.trim()
+      : '';
+  const resendApiKey =
+    typeof env?.RESEND_API_KEY === 'string' ? env.RESEND_API_KEY.trim() : '';
+  const opsAlertEmail =
+    typeof env?.OPS_ALERT_EMAIL === 'string' ? env.OPS_ALERT_EMAIL.trim() : '';
+
+  if (webhookUrl) {
+    try {
+      const res = await fetchWithTimeout(
+        env,
+        webhookUrl,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            text: textBody,
+            service: 'clientweb-whatsapp-worker',
+            digest
+          })
+        },
+        5000,
+        'ops-webhook'
+      );
+      deliveries.push({ channel: 'webhook', ok: res.ok, status: res.status });
+    } catch (err) {
+      deliveries.push({
+        channel: 'webhook',
+        ok: false,
+        reason: sanitizeErrorSummary(err)
+      });
+    }
+  }
+
+  if (resendApiKey && opsAlertEmail) {
+    const fromEmail =
+      env.RESEND_FROM_EMAIL?.trim() || 'ClientWeb Alerts <onboarding@resend.dev>';
+    try {
+      const res = await fetchWithTimeout(
+        env,
+        'https://api.resend.com/emails',
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${resendApiKey}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            from: fromEmail,
+            to: [opsAlertEmail],
+            subject: `[ClientWeb Alert] DLQ: ${digest.deadLetterCount} | Failed Jobs: ${digest.failedJobCount} | Lead Emails: ${digest.failedDemoEmailCount}`,
+            text: textBody
+          })
+        },
+        8000,
+        'resend'
+      );
+      deliveries.push({ channel: 'resend', ok: res.ok, status: res.status });
+    } catch (err) {
+      deliveries.push({
+        channel: 'resend',
+        ok: false,
+        reason: sanitizeErrorSummary(err)
+      });
+    }
+  }
+
+  return deliveries;
+}
+
+function getDisjointSweepWindow(nowMs, windowMinutes) {
+  const windowMs = windowMinutes * 60 * 1000;
+  // Snap slightly-early/late cron triggers (e.g. :14:58..:15:30) to exact
+  // disjoint [bucketStart, bucketEnd) boundaries so no row is alerted twice.
+  const bucketEndMs = Math.floor((nowMs + 30000) / windowMs) * windowMs;
+  const bucketStartMs = bucketEndMs - windowMs;
+  return {
+    sinceIso: new Date(bucketStartMs).toISOString(),
+    untilIso: new Date(bucketEndMs).toISOString()
+  };
+}
+
+function buildIncidentFingerprint(digest) {
+  return JSON.stringify({
+    supabaseReachable: digest.supabaseReachable,
+    deadLetterJobIds: digest.deadLetterJobIds,
+    errorCodes: digest.errorCodes,
+    failedDemoReferences: digest.failedDemoReferences
+  });
+}
+
+function resetMonitoringAlertCache() {
+  monitoringAlertCache.fingerprint = null;
+  monitoringAlertCache.alertedAtMs = 0;
+}
+
+async function runMonitoringSweep(env, nowMs = Date.now()) {
+  const windowMinutes = Math.max(
+    1,
+    Number(env?.MONITOR_WINDOW_MINUTES) || DEFAULT_MONITOR_WINDOW_MINUTES
+  );
+  const failureThreshold = Math.max(
+    1,
+    Number(env?.FAILURE_ALERT_THRESHOLD) || DEFAULT_FAILURE_ALERT_THRESHOLD
+  );
+  const cooldownMs =
+    Math.max(
+      1,
+      Number(env?.ALERT_COOLDOWN_MINUTES) || DEFAULT_ALERT_COOLDOWN_MINUTES
+    ) *
+    60 *
+    1000;
+  const { sinceIso, untilIso } = getDisjointSweepWindow(nowMs, windowMinutes);
+
+  let jobRows = [];
+  let demoRows = [];
+  let supabaseReachable = true;
+
+  try {
+    jobRows = await fetchRecentFailureRows(
+      env,
+      'whatsapp_message_jobs',
+      'id,client_id,status,last_error_code,updated_at',
+      `status=in.(failed,dead_letter)&updated_at=gte.${encodeURIComponent(sinceIso)}&updated_at=lt.${encodeURIComponent(untilIso)}&order=updated_at.desc&limit=100`
+    );
+  } catch (err) {
+    supabaseReachable = false;
+    console.error(
+      JSON.stringify({
+        event: 'monitoring_sweep_jobs_query_failed',
+        reason: sanitizeErrorSummary(err)
+      })
+    );
+  }
+
+  try {
+    demoRows = await fetchRecentFailureRows(
+      env,
+      'demo_leads',
+      'reference_id,notification_status,updated_at',
+      `notification_status=in.(failed,not_configured)&updated_at=gte.${encodeURIComponent(sinceIso)}&updated_at=lt.${encodeURIComponent(untilIso)}&order=updated_at.desc&limit=50`
+    );
+  } catch (err) {
+    console.warn(
+      JSON.stringify({
+        event: 'monitoring_sweep_demo_leads_query_failed',
+        reason: sanitizeErrorSummary(err)
+      })
+    );
+  }
+
+  const deadLetterRows = jobRows.filter(r => r.status === 'dead_letter');
+  const deadLetterCount = deadLetterRows.length;
+  const failedJobCount = jobRows.filter(r => r.status === 'failed').length;
+  const failedDemoEmailCount = demoRows.length;
+
+  const errorCodeCounts = new Map();
+  const clientIds = new Set();
+
+  for (const row of jobRows) {
+    const code = row.last_error_code || 'unknown';
+    errorCodeCounts.set(code, (errorCodeCounts.get(code) || 0) + 1);
+    if (row.client_id) clientIds.add(row.client_id);
+  }
+
+  const shouldAlert =
+    !supabaseReachable ||
+    deadLetterCount >= 1 ||
+    failedJobCount >= failureThreshold ||
+    failedDemoEmailCount >= 1;
+
+  const digest = {
+    generatedAt: new Date(nowMs).toISOString(),
+    windowMinutes,
+    windowStart: sinceIso,
+    windowEnd: untilIso,
+    supabaseReachable,
+    deadLetterCount,
+    failedJobCount,
+    failedDemoEmailCount,
+    errorCodes: Array.from(errorCodeCounts.entries())
+      .sort((a, b) => a[0].localeCompare(b[0]))
+      .map(([code, count]) => ({ code, count })),
+    deadLetterJobIds: deadLetterRows
+      .map(r => r.id)
+      .filter(Boolean)
+      .sort()
+      .slice(0, 20),
+    affectedClientIds: Array.from(clientIds).sort().slice(0, 20),
+    failedDemoReferences: demoRows
+      .map(r => r.reference_id)
+      .filter(Boolean)
+      .sort()
+      .slice(0, 20)
+  };
+
+  if (!shouldAlert) {
+    console.info(
+      JSON.stringify({
+        event: 'monitoring_sweep_ok',
+        windowMinutes,
+        failedJobCount,
+        deadLetterCount,
+        failedDemoEmailCount
+      })
+    );
+    return { alerted: false, deduplicated: false, digest, deliveries: [] };
+  }
+
+  const fingerprint = buildIncidentFingerprint(digest);
+  const withinCooldown =
+    monitoringAlertCache.fingerprint === fingerprint &&
+    nowMs - monitoringAlertCache.alertedAtMs < cooldownMs;
+
+  if (withinCooldown) {
+    console.info(
+      JSON.stringify({
+        event: 'ops_alert_deduplicated',
+        windowStart: sinceIso,
+        windowEnd: untilIso
+      })
+    );
+    return { alerted: false, deduplicated: true, digest, deliveries: [] };
+  }
+
+  console.error(
+    JSON.stringify({
+      event: 'ops_alert_triggered',
+      ...digest
+    })
+  );
+
+  const deliveries = await sendOpsAlert(env, digest);
+  monitoringAlertCache.fingerprint = fingerprint;
+  monitoringAlertCache.alertedAtMs = nowMs;
+  return { alerted: true, deduplicated: false, digest, deliveries };
+}
+
+// --------------------------------------------------
+// 12. CLOUDFLARE WORKER ENTRY POINT (FETCH + QUEUE + CRON)
 // --------------------------------------------------
 
 const worker = {
   async fetch(request, env) {
     const url = new URL(request.url);
+
+    // Lightweight health check (GET /health) — no secrets or PII exposed.
+    if (request.method === 'GET' && url.pathname === '/health') {
+      const snapshot = getHealthSnapshot(env);
+      return new Response(JSON.stringify(snapshot), {
+        status: snapshot.ok ? 200 : 503,
+        headers: {
+          'Content-Type': 'application/json',
+          'Cache-Control': 'no-store'
+        }
+      });
+    }
 
     // Meta webhook verification (GET)
     if (request.method === 'GET') {
@@ -1674,6 +2199,14 @@ const worker = {
       );
 
       if (!valid) {
+        console.warn(
+          JSON.stringify({
+            event: 'webhook_invalid_signature',
+            path: url.pathname,
+            hasSignatureHeader: Boolean(signature),
+            bodyBytes: actualBytes
+          })
+        );
         return new Response('Invalid signature', {
           status: 401
         });
@@ -1694,9 +2227,22 @@ const worker = {
         });
       }
 
-      let messages;
+      let textMessages;
+      let nonTextMessages;
       try {
-        messages = extractIncomingTextMessages(payload);
+        textMessages = extractIncomingTextMessages(payload);
+        nonTextMessages = extractIncomingNonTextMessages(payload);
+        if (textMessages.length + nonTextMessages.length > MAX_MESSAGES_PER_WEBHOOK) {
+          throw new WorkerError(
+            `Webhook exceeded maximum of ${MAX_MESSAGES_PER_WEBHOOK} messages`,
+            {
+              status: 413,
+              service: 'webhook',
+              retryable: false,
+              code: 'too_many_messages'
+            }
+          );
+        }
       } catch (err) {
         if (err instanceof WorkerError && err.status === 413) {
           return new Response('Too many messages in webhook payload', {
@@ -1705,6 +2251,8 @@ const worker = {
         }
         return new Response('Invalid webhook payload', { status: 400 });
       }
+
+      const messages = [...textMessages, ...nonTextMessages];
 
       if (messages.length === 0) {
         return new Response('EVENT_RECEIVED', {
@@ -1778,6 +2326,9 @@ const worker = {
             phoneNumberId: msg.phoneNumberId,
             waId: msg.waId,
             waMessageId: msg.waMessageId,
+            ...(msg.messageType === 'non_text'
+              ? { messageType: 'non_text' }
+              : {}),
             enqueuedAt: new Date().toISOString()
           });
 
@@ -1798,7 +2349,8 @@ const worker = {
               event: 'job_enqueued',
               jobId: enqueueResult.job_id,
               clientId: client.id,
-              waMessageId: msg.waMessageId
+              waMessageId: msg.waMessageId,
+              messageType: msg.messageType || 'text'
             })
           );
         }
@@ -1837,11 +2389,30 @@ const worker = {
 
     for (const message of messages) {
       const workerId = `cf-queue-${crypto.randomUUID()}`;
-      const result = await processQueueMessage(message, env, workerId);
-      results.push(result);
+      try {
+        const result = await processQueueMessage(message, env, workerId);
+        results.push(result);
+      } catch (batchErr) {
+        console.error(
+          JSON.stringify({
+            event: 'queue_batch_item_unhandled_error',
+            messageId: message?.id || null,
+            reason: sanitizeErrorSummary(batchErr)
+          })
+        );
+        safeRetryMessage(message, BASE_RETRY_DELAY_SECONDS);
+        results.push({
+          action: 'batch_error_retry',
+          messageId: message?.id || null
+        });
+      }
     }
 
     return results;
+  },
+
+  async scheduled(_event, env) {
+    return runMonitoringSweep(env);
   }
 };
 
@@ -1852,15 +2423,21 @@ export {
   MAX_MESSAGES_PER_WEBHOOK,
   MAX_QUEUE_RETRIES,
   JOB_LEASE_SECONDS,
+  NON_TEXT_FALLBACK_REPLY,
   WorkerError,
   parseRetryAfterSeconds,
   computeRetryDelaySeconds,
   verifyMetaSignature,
   extractIncomingTextMessages,
+  extractIncomingNonTextMessages,
   validateQueuePayload,
   detectCommunicationPreference,
   isMemoryQuestion,
   buildMemoryAnswer,
+  getHealthSnapshot,
+  getDisjointSweepWindow,
+  resetMonitoringAlertCache,
+  runMonitoringSweep,
   processQueueMessage
 };
 

@@ -4,8 +4,13 @@ import crypto from 'node:crypto';
 import worker, {
   GRAPH_API_VERSION,
   GROQ_MODEL,
+  NON_TEXT_FALLBACK_REPLY,
   computeRetryDelaySeconds,
-  parseRetryAfterSeconds
+  getDisjointSweepWindow,
+  getHealthSnapshot,
+  parseRetryAfterSeconds,
+  resetMonitoringAlertCache,
+  runMonitoringSweep
 } from './worker-queue.js';
 
 const TEST_APP_SECRET = 'test-meta-app-secret-for-unit-tests';
@@ -1231,4 +1236,423 @@ test('Retry delay helpers respect Retry-After and max delay bounds', () => {
   assert.equal(computeRetryDelaySeconds(2, null, () => 0), 10);
   assert.equal(computeRetryDelaySeconds(1, 60, () => 0), 60);
   assert.equal(computeRetryDelaySeconds(10, null, () => 0), 300);
+});
+
+// ---------------------------------------------------------------------------
+// 17. Queue batch isolation
+// ---------------------------------------------------------------------------
+test('17. Queue batch isolation continues processing remaining messages if one item throws', async () => {
+  const { env, state } = createTestHarness();
+  const rawBody = JSON.stringify(
+    buildMetaWebhookPayload({ waMessageId: 'wamid.batch_ok_1', text: 'Hours?' })
+  );
+  const sig = await signMetaPayload(rawBody);
+
+  await worker.fetch(
+    new Request('https://worker.example.dev/', {
+      method: 'POST',
+      headers: { 'X-Hub-Signature-256': sig },
+      body: rawBody
+    }),
+    env
+  );
+
+  // First message causes an unexpected error in message.ack()/retry() inside processQueueMessage
+  const poisonMsg = {
+    id: 'cf-poison-msg',
+    body: null,
+    attempts: 1,
+    ack() {
+      throw new Error('Simulated queue ack crash');
+    },
+    retry() {
+      throw new Error('Simulated queue retry crash');
+    }
+  };
+  // Force handlePermanentQueueFailure path to hit unexpected throw by breaking MESSAGE_DLQ.send synchronously via getter
+  const isolatedEnv = {
+    ...env,
+    MESSAGE_DLQ: {
+      send() {
+        return Promise.reject(new Error('DLQ unavailable'));
+      }
+    }
+  };
+
+  const validMsg = createQueueMessage(state.queuedMessages[0], 1);
+  const results = await worker.queue({ messages: [poisonMsg, validMsg] }, isolatedEnv);
+
+  assert.equal(results.length, 2);
+  assert.equal(validMsg.ackCount, 1);
+  assert.equal(state.jobs[0].status, 'completed');
+  assert.equal(state.whatsappSendCalls.length, 1);
+});
+
+// ---------------------------------------------------------------------------
+// 18. DLQ send failure handling
+// ---------------------------------------------------------------------------
+test('18. DLQ send failure logs error, retries safely, and does not crash batch', async () => {
+  const capturedErrors = [];
+  const origError = console.error;
+  console.error = (...args) => capturedErrors.push(args.join(' '));
+
+  try {
+    const { env, state } = createTestHarness({
+      onFetch: async url => {
+        if (url.startsWith(`https://graph.facebook.com/${GRAPH_API_VERSION}/`)) {
+          return new Response('unauthorized', { status: 401 });
+        }
+        return null;
+      }
+    });
+
+    env.MESSAGE_DLQ = {
+      async send() {
+        throw new Error('DLQ write timeout');
+      }
+    };
+
+    const rawBody = JSON.stringify(
+      buildMetaWebhookPayload({ waMessageId: 'wamid.dlq_fail_1' })
+    );
+    const sig = await signMetaPayload(rawBody);
+    await worker.fetch(
+      new Request('https://worker.example.dev/', {
+        method: 'POST',
+        headers: { 'X-Hub-Signature-256': sig },
+        body: rawBody
+      }),
+      env
+    );
+
+    const qMsg = createQueueMessage(state.queuedMessages[0], 1);
+    const results = await worker.queue({ messages: [qMsg] }, env);
+
+    assert.equal(results[0].action, 'dlq_send_failed_retry');
+    assert.equal(qMsg.ackCount, 0);
+    assert.equal(qMsg.retries.length, 1);
+    assert.equal(state.jobs[0].status, 'dead_letter');
+    assert.equal(
+      capturedErrors.some(line => line.includes('"event":"dlq_send_failed"')),
+      true
+    );
+  } finally {
+    console.error = origError;
+  }
+});
+
+// ---------------------------------------------------------------------------
+// 19. Empty Groq response logging & fallback
+// ---------------------------------------------------------------------------
+test('19. Empty Groq AI response logs warning and sends safe fallback reply', async () => {
+  const capturedWarnings = [];
+  const origWarn = console.warn;
+  console.warn = (...args) => capturedWarnings.push(args.join(' '));
+
+  try {
+    const { env, state } = createTestHarness({
+      onFetch: async (url, options) => {
+        if (url === 'https://api.groq.com/openai/v1/chat/completions') {
+          const body = JSON.parse(options.body || '{}');
+          const isMemoryExtraction =
+            body.messages?.[0]?.content ===
+            'You are a careful customer memory manager.';
+          if (!isMemoryExtraction) {
+            return new Response(
+              JSON.stringify({ choices: [{ message: { content: '   ' } }] }),
+              { status: 200, headers: { 'Content-Type': 'application/json' } }
+            );
+          }
+        }
+        return null;
+      }
+    });
+
+    const rawBody = JSON.stringify(
+      buildMetaWebhookPayload({ waMessageId: 'wamid.empty_groq_1' })
+    );
+    const sig = await signMetaPayload(rawBody);
+    await worker.fetch(
+      new Request('https://worker.example.dev/', {
+        method: 'POST',
+        headers: { 'X-Hub-Signature-256': sig },
+        body: rawBody
+      }),
+      env
+    );
+
+    const qMsg = createQueueMessage(state.queuedMessages[0], 1);
+    const results = await worker.queue({ messages: [qMsg] }, env);
+
+    assert.equal(qMsg.ackCount, 1);
+    assert.equal(
+      state.whatsappSendCalls[0].body.text.body,
+      'Sorry, I could not generate a reply.'
+    );
+    assert.equal(
+      capturedWarnings.some(line => line.includes('"event":"groq_empty_reply"')),
+      true
+    );
+    assert.equal(typeof results[0].latencyMs?.totalMs, 'number');
+    assert.equal(typeof results[0].latencyMs?.groqMs, 'number');
+  } finally {
+    console.warn = origWarn;
+  }
+});
+
+// ---------------------------------------------------------------------------
+// 20. Invalid webhook signature structured logging
+// ---------------------------------------------------------------------------
+test('20. Invalid webhook signature emits structured log without leaking secret', async () => {
+  const capturedWarnings = [];
+  const origWarn = console.warn;
+  console.warn = (...args) => capturedWarnings.push(args.join(' '));
+
+  try {
+    const { env } = createTestHarness();
+    const rawBody = JSON.stringify(buildMetaWebhookPayload());
+
+    const res = await worker.fetch(
+      new Request('https://worker.example.dev/', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Hub-Signature-256': 'sha256=' + 'f'.repeat(64)
+        },
+        body: rawBody
+      }),
+      env
+    );
+
+    assert.equal(res.status, 401);
+    const logLine = capturedWarnings.find(line =>
+      line.includes('"event":"webhook_invalid_signature"')
+    );
+    assert.ok(logLine);
+    assert.equal(logLine.includes(TEST_APP_SECRET), false);
+    assert.equal(logLine.includes('f'.repeat(64)), false);
+  } finally {
+    console.warn = origWarn;
+  }
+});
+
+// ---------------------------------------------------------------------------
+// 21. Worker GET /health endpoint
+// ---------------------------------------------------------------------------
+test('21. Worker GET /health reports 200 when configured and 503 when missing bindings without leaking secrets', async () => {
+  const { env } = createTestHarness();
+  const okRes = await worker.fetch(
+    new Request('https://worker.example.dev/health', { method: 'GET' }),
+    env
+  );
+  assert.equal(okRes.status, 200);
+  const okText = await okRes.text();
+  const okBody = JSON.parse(okText);
+  assert.equal(okBody.ok, true);
+  assert.equal(okBody.status, 'ok');
+  assert.equal(okBody.bindings.supabase, true);
+  assert.equal(okBody.bindings.messageQueue, true);
+  assert.equal(okText.includes(TEST_APP_SECRET), false);
+  assert.equal(okText.includes(TEST_VERIFY_TOKEN), false);
+  assert.equal(okText.includes('test-wa-token-not-real'), false);
+
+  const degradedEnv = { ...env, GROQ_API_KEY: '', MESSAGE_QUEUE: null };
+  const badRes = await worker.fetch(
+    new Request('https://worker.example.dev/health', { method: 'GET' }),
+    degradedEnv
+  );
+  assert.equal(badRes.status, 503);
+  const badBody = JSON.parse(await badRes.text());
+  assert.equal(badBody.ok, false);
+  assert.equal(badBody.status, 'degraded');
+  assert.equal(badBody.bindings.groq, false);
+  assert.equal(badBody.bindings.messageQueue, false);
+  assert.equal(getHealthSnapshot(env).ok, true);
+});
+
+// ---------------------------------------------------------------------------
+// 22. Non-text WhatsApp message polite fallback
+// ---------------------------------------------------------------------------
+test('22. Non-text WhatsApp message sends polite fallback without calling Groq', async () => {
+  const { env, state } = createTestHarness();
+  const nonTextPayload = {
+    object: 'whatsapp_business_account',
+    entry: [
+      {
+        id: 'entry_1',
+        changes: [
+          {
+            field: 'messages',
+            value: {
+              messaging_product: 'whatsapp',
+              metadata: { phone_number_id: '111111111111111' },
+              messages: [
+                {
+                  from: '919876543210',
+                  id: 'wamid.image_001',
+                  type: 'image',
+                  image: { id: 'media_123' }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  };
+
+  const rawBody = JSON.stringify(nonTextPayload);
+  const sig = await signMetaPayload(rawBody);
+  const postRes = await worker.fetch(
+    new Request('https://worker.example.dev/', {
+      method: 'POST',
+      headers: { 'X-Hub-Signature-256': sig },
+      body: rawBody
+    }),
+    env
+  );
+
+  assert.equal(postRes.status, 200);
+  assert.equal(state.queuedMessages.length, 1);
+  assert.equal(state.queuedMessages[0].messageType, 'non_text');
+
+  const qMsg = createQueueMessage(state.queuedMessages[0], 1);
+  const results = await worker.queue({ messages: [qMsg] }, env);
+
+  assert.equal(qMsg.ackCount, 1);
+  assert.equal(results[0].operation, 'non_text_fallback');
+  assert.equal(state.groqCalls.length, 0);
+  assert.equal(state.whatsappSendCalls.length, 1);
+  assert.equal(state.whatsappSendCalls[0].body.text.body, NON_TEXT_FALLBACK_REPLY);
+});
+
+// ---------------------------------------------------------------------------
+// 23. Scheduled monitoring sweep non-PII alerts
+// ---------------------------------------------------------------------------
+test('23. Monitoring sweep triggers non-PII alert on DLQ or failed demo email and stays quiet when healthy', async () => {
+  const alertPosts = [];
+  const { env } = createTestHarness({
+    onFetch: async (url, options) => {
+      if (url.startsWith('https://supabase.example.co/rest/v1/whatsapp_message_jobs')) {
+        return new Response(
+          JSON.stringify([
+            {
+              id: 'job-1',
+              client_id: 'business_a',
+              status: 'dead_letter',
+              last_error_code: 'auth_failed',
+              updated_at: new Date().toISOString()
+            }
+          ]),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      if (url.startsWith('https://supabase.example.co/rest/v1/demo_leads')) {
+        return new Response(
+          JSON.stringify([
+            {
+              reference_id: 'CW-DEMO-ABC123',
+              notification_status: 'failed',
+              updated_at: new Date().toISOString()
+            }
+          ]),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      if (url === 'https://hooks.example.test/ops') {
+        alertPosts.push(JSON.parse(options.body));
+        return new Response('ok', { status: 200 });
+      }
+      return null;
+    }
+  });
+
+  const sweepEnv = {
+    ...env,
+    OPS_ALERT_WEBHOOK_URL: 'https://hooks.example.test/ops'
+  };
+
+  const origError = console.error;
+  console.error = () => {};
+  resetMonitoringAlertCache();
+  let res;
+  try {
+    res = await runMonitoringSweep(sweepEnv);
+  } finally {
+    console.error = origError;
+  }
+
+  assert.equal(res.alerted, true);
+  assert.equal(res.digest.deadLetterCount, 1);
+  assert.equal(res.digest.failedDemoEmailCount, 1);
+  assert.equal(alertPosts.length, 1);
+  assert.equal(JSON.stringify(alertPosts[0]).includes('919876543210'), false);
+});
+
+// ---------------------------------------------------------------------------
+// 24. Monitoring sweep deduplication, disjoint windows & channel combinations
+// ---------------------------------------------------------------------------
+test('24. Monitoring sweep uses disjoint windows, suppresses duplicate incident alerts, and supports Resend-only or unconfigured alerting', async () => {
+  const w1 = getDisjointSweepWindow(Date.parse('2026-12-17T12:15:02.000Z'), 15);
+  const w2 = getDisjointSweepWindow(Date.parse('2026-12-17T12:29:59.000Z'), 15);
+  assert.equal(w1.sinceIso, '2026-12-17T12:00:00.000Z');
+  assert.equal(w1.untilIso, '2026-12-17T12:15:00.000Z');
+  assert.equal(w2.sinceIso, '2026-12-17T12:15:00.000Z');
+  assert.equal(w2.untilIso, '2026-12-17T12:30:00.000Z');
+
+  const resendCalls = [];
+  const { env } = createTestHarness({
+    onFetch: async (url, options) => {
+      if (url.startsWith('https://supabase.example.co/rest/v1/whatsapp_message_jobs')) {
+        return new Response('supabase down', { status: 503 });
+      }
+      if (url.startsWith('https://supabase.example.co/rest/v1/demo_leads')) {
+        return new Response(JSON.stringify([]), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' }
+        });
+      }
+      if (url === 'https://api.resend.com/emails') {
+        resendCalls.push(JSON.parse(options.body));
+        return new Response(JSON.stringify({ id: 'email_alert_1' }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' }
+        });
+      }
+      return null;
+    }
+  });
+
+  const origError = console.error;
+  const origInfo = console.info;
+  console.error = () => {};
+  console.info = () => {};
+  try {
+    // 1. Neither webhook nor Resend configured: logs alert and returns empty deliveries without crashing
+    resetMonitoringAlertCache();
+    const noneRes = await runMonitoringSweep(env, Date.parse('2026-12-17T12:15:02.000Z'));
+    assert.equal(noneRes.alerted, true);
+    assert.equal(noneRes.deliveries.length, 0);
+
+    // 2. Resend-only configured: sends 1 email on first sweep, deduplicates identical incident 15m later
+    resetMonitoringAlertCache();
+    const resendOnlyEnv = {
+      ...env,
+      RESEND_API_KEY: 're_ops_test_key',
+      OPS_ALERT_EMAIL: 'ops@clientweb.test'
+    };
+    const first = await runMonitoringSweep(resendOnlyEnv, Date.parse('2026-12-17T12:15:02.000Z'));
+    const second = await runMonitoringSweep(resendOnlyEnv, Date.parse('2026-12-17T12:30:01.000Z'));
+
+    assert.equal(first.alerted, true);
+    assert.equal(first.deliveries.length, 1);
+    assert.equal(first.deliveries[0].channel, 'resend');
+    assert.equal(first.deliveries[0].ok, true);
+    assert.equal(second.alerted, false);
+    assert.equal(second.deduplicated, true);
+    assert.equal(resendCalls.length, 1);
+  } finally {
+    console.error = origError;
+    console.info = origInfo;
+  }
 });

@@ -60,6 +60,11 @@ See [wrangler.toml](wrangler.toml) for the full configuration targeting Worker `
 - `GROQ_MEMORY_TIMEOUT_MS = "6000"`
 - `GROQ_REPLY_TIMEOUT_MS = "18000"`
 - `META_TIMEOUT_MS = "10000"`
+- `MONITOR_WINDOW_MINUTES = "15"`
+- `FAILURE_ALERT_THRESHOLD = "3"`
+
+### Scheduled Monitoring Trigger (`[triggers]`)
+- `crons = ["*/15 * * * *"]` invokes `scheduled()` every 15 minutes to emit non-PII operational alert digests on DLQ arrivals, repeated WhatsApp job failures, or failed demo email notifications.
 
 ### Required Cloudflare Worker Secrets (Names Only)
 Verify all six exist in Cloudflare Worker **Settings → Variables and Secrets** (never store in `wrangler.toml`, Git, or Next.js frontend env):
@@ -69,6 +74,11 @@ Verify all six exist in Cloudflare Worker **Settings → Variables and Secrets**
 - `WHATSAPP_VERIFY_TOKEN`
 - `WHATSAPP_ACCESS_TOKEN`
 - `GROQ_API_KEY`
+
+### Optional Alerting Secrets (Names Only)
+Configure at least one channel via Cloudflare Worker Secrets before relying on external alerts:
+- `OPS_ALERT_WEBHOOK_URL` *(e.g., Slack or Discord incoming webhook URL)*
+- `RESEND_API_KEY` + `OPS_ALERT_EMAIL` *(+ optional verified `RESEND_FROM_EMAIL`)*
 
 ---
 
@@ -111,6 +121,7 @@ Verify all six exist in Cloudflare Worker **Settings → Variables and Secrets**
 - **Inbound Deduplication:** `wa_message_id` has a unique index on both `public.whatsapp_message_jobs` and `public.whatsapp_messages`. Duplicate Meta webhooks reuse the existing job record and avoid duplicate `whatsapp_messages` inserts.
 - **Exclusive Execution:** `public.claim_whatsapp_message_job` uses `SELECT ... FOR UPDATE SKIP LOCKED` inside PostgreSQL plus a bounded 90-second lease (`locked_by`, `lease_expires_at`). Two queue consumers cannot claim the same job simultaneously, and `completed` jobs can never be reprocessed.
 - **Outbound Partial-Failure Window (Important Limitation):** Meta WhatsApp Cloud API does not provide distributed two-phase commit across Graph API and PostgreSQL. Consequently, **true exactly-once WhatsApp delivery cannot be guaranteed**: if WhatsApp accepts the reply (`200 OK`) and the Worker crashes or loses network connectivity *before* `record_whatsapp_reply_sent` / `complete_whatsapp_message_job` commits, an expired lease retry could send the reply again. Recording `reply_status = 'sent'` immediately after `sendWhatsAppText` (and checking `reply_status === 'sent'` on retry before calling WhatsApp again) narrows this window to the smallest practical millisecond boundary.
+- **Alert Deduplication Across Isolates (Known Limitation):** `runMonitoringSweep` aligns each 15-minute query to disjoint `[sinceIso, untilIso)` time buckets so individual `whatsapp_message_jobs` and `demo_leads` failures do not double-trigger at window boundaries. However, the 60-minute `monitoringAlertCache` fingerprint cooldown is stored in Worker isolate memory and is therefore **best-effort across Cloudflare Worker isolates**—if Cloudflare recycles isolates between cron invocations during a prolonged outage (such as sustained Supabase unavailability) or a failed row is re-updated in a later window, duplicate alerts can still be emitted unless backed by an external KV/database state store.
 
 ---
 

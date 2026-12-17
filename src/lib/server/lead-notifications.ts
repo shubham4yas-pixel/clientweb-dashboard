@@ -197,3 +197,27 @@ export async function sendLeadNotificationEmail(
     clearTimeout(timer);
   }
 }
+
+/**
+ * Emits a structured, PII-free server error log when demo lead email delivery
+ * fails or Resend environment configuration is incomplete.
+ */
+export function logLeadNotificationFailure(
+  context: "demo-request" | "manual-retry",
+  referenceId: string,
+  result: LeadNotificationResult,
+): void {
+  if (result.status === "sent") {
+    return;
+  }
+
+  console.error(
+    JSON.stringify({
+      event: "demo_lead_notification_failed",
+      context,
+      referenceId,
+      notificationStatus: result.status,
+      reason: result.errorMessage ?? "Unknown email notification failure.",
+    }),
+  );
+}

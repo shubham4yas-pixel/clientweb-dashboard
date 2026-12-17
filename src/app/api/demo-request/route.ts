@@ -1,7 +1,10 @@
 import crypto from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { validateDemoRequest } from "@/lib/demo-request";
-import { sendLeadNotificationEmail } from "@/lib/server/lead-notifications";
+import {
+  logLeadNotificationFailure,
+  sendLeadNotificationEmail,
+} from "@/lib/server/lead-notifications";
 import { getSupabaseAdminClient } from "@/lib/server/supabase-admin";
 
 const MAX_BODY_BYTES = 16 * 1024;
@@ -198,6 +201,14 @@ export async function POST(request: NextRequest) {
     automationGoal: payload.automationGoal,
     submittedAtIso: savedRow.created_at || submittedAtIso,
   });
+
+  if (emailResult.status !== "sent") {
+    logLeadNotificationFailure(
+      "demo-request",
+      savedRow.reference_id,
+      emailResult,
+    );
+  }
 
   const notificationSentAt =
     emailResult.status === "sent" ? new Date().toISOString() : null;

@@ -14,6 +14,7 @@ const PUBLIC_PREFIXES = [
   "/auth/error",
   "/contact",
   "/api/demo-request",
+  "/api/health",
   "/opengraph-image",
   "/twitter-image",
 ];
@@ -56,7 +57,8 @@ export async function updateSessionAndProtectRoutes(request: NextRequest) {
     pathname === "/" ||
     pathname === "/contact" ||
     pathname.startsWith("/contact/") ||
-    pathname === "/api/demo-request"
+    pathname === "/api/demo-request" ||
+    pathname === "/api/health"
   ) {
     return NextResponse.next({ request });
   }

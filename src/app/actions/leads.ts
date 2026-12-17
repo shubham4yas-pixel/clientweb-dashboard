@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import {
+  logLeadNotificationFailure,
   sendLeadNotificationEmail,
   type LeadEmailPayload,
   type LeadNotificationResult,
@@ -173,6 +174,11 @@ export async function performRetryLeadNotification(
   }
 
   if (emailResult.status !== "sent") {
+    logLeadNotificationFailure(
+      "manual-retry",
+      leadRow.reference_id,
+      emailResult,
+    );
     return {
       ok: false,
       message:

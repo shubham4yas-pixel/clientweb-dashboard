@@ -24,6 +24,12 @@ SUPABASE_TIMEOUT_MS = "8000"
 GROQ_MEMORY_TIMEOUT_MS = "6000"
 GROQ_REPLY_TIMEOUT_MS = "18000"
 META_TIMEOUT_MS = "10000"
+MONITOR_WINDOW_MINUTES = "15"
+FAILURE_ALERT_THRESHOLD = "3"
+
+# Scheduled monitoring sweep (non-PII digest for DLQ, repeated failures & demo lead emails)
+[triggers]
+crons = ["*/15 * * * *"]
 
 # Queue Producer Bindings
 # MESSAGE_QUEUE is already bound to clientweb-message-queue in Cloudflare.
@@ -54,3 +60,9 @@ dead_letter_queue = "clientweb-message-dlq"
 # - WHATSAPP_VERIFY_TOKEN (Meta webhook GET verification token)
 # - WHATSAPP_ACCESS_TOKEN (Meta WhatsApp Cloud API bearer token)
 # - GROQ_API_KEY          (Groq API bearer key)
+#
+# Optional Alerting Secrets (names only — configure via Cloudflare Secrets before enabling):
+# - RESEND_API_KEY        (Resend API key for scheduled non-PII alert digests)
+# - OPS_ALERT_EMAIL       (Destination email address for ops failure digests)
+# - RESEND_FROM_EMAIL     (Optional verified Resend sender for ops alerts)
+# - OPS_ALERT_WEBHOOK_URL (Optional webhook URL e.g. Slack/Discord for fallback alerts)

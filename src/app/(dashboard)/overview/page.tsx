@@ -4,9 +4,11 @@ import Link from "next/link";
 import {
   AlertTriangle,
   ArrowRight,
+  BarChart3,
   Bot,
   MessageSquare,
   MessageSquareText,
+  Plug,
   Send,
   Smartphone,
   Users,
@@ -21,6 +23,7 @@ import {
   getWorkspaceContext,
 } from "@/lib/auth/workspace";
 import { getOverviewData } from "@/lib/data/dashboard";
+import { getWorkspaceIntegrationStates } from "@/lib/integrations/registry";
 import {
   formatDateTime,
   formatWhatsAppNumber,
@@ -103,6 +106,17 @@ async function OverviewContent() {
   const totalExchanged = inboundCount + outboundCount;
   const inboundPct =
     totalExchanged > 0 ? Math.round((inboundCount / totalExchanged) * 100) : 0;
+  const integrations = getWorkspaceIntegrationStates(active.clientId, client);
+  const connectedIntegrationsCount = integrations.filter(
+    (item) => item.status === "connected",
+  ).length;
+  const memoryCoveragePct =
+    data.totalCustomers && data.totalCustomers > 0
+      ? Math.min(
+          100,
+          Math.round((data.memoryRecordCount / data.totalCustomers) * 100),
+        )
+      : 0;
 
   return (
     <div className="space-y-6">
@@ -474,6 +488,129 @@ async function OverviewContent() {
             </div>
           </Card>
         </div>
+      </div>
+
+      {/* Connected Integrations & Customer Intelligence summary */}
+      <div className="grid gap-6 lg:grid-cols-12">
+        <Card className="p-5 lg:col-span-7">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--cw-border)] pb-3.5">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--cw-border)] bg-[var(--cw-surface-subtle)] text-blue-600 dark:text-blue-400">
+                <Plug className="h-4 w-4" aria-hidden="true" />
+              </div>
+              <div>
+                <h2 className="text-sm font-semibold text-[var(--cw-ink)]">
+                  Connected Integrations
+                </h2>
+                <p className="text-xs text-[var(--cw-muted)]">
+                  {connectedIntegrationsCount} of {integrations.length} directory
+                  integrations connected
+                </p>
+              </div>
+            </div>
+            <Link
+              href="/integrations"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 transition-colors hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300"
+            >
+              <span>Integration Centre</span>
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
+          </div>
+
+          <ul className="mt-3.5 grid gap-2.5 sm:grid-cols-2">
+            {integrations.map((item) => {
+              const isConnected = item.status === "connected";
+              return (
+                <li
+                  key={item.provider}
+                  className="flex items-center justify-between gap-2 rounded-xl border border-[var(--cw-border)] bg-[var(--cw-surface-subtle)]/65 px-3.5 py-2.5"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-semibold text-[var(--cw-ink)]">
+                      {item.displayName}
+                    </p>
+                    <p className="truncate text-[11px] text-[var(--cw-muted)]">
+                      {isConnected && item.externalAccountId
+                        ? `ID: ${item.externalAccountId}`
+                        : item.implementationStage === "planned_adapter"
+                          ? "Planned adapter"
+                          : "Awaiting setup"}
+                    </p>
+                  </div>
+                  <StatusBadge
+                    label={
+                      isConnected
+                        ? "Connected"
+                        : item.implementationStage === "planned_adapter"
+                          ? "Planned"
+                          : "Not Connected"
+                    }
+                    tone={isConnected ? "success" : "neutral"}
+                    withIcon={false}
+                  />
+                </li>
+              );
+            })}
+          </ul>
+        </Card>
+
+        <Card className="flex flex-col justify-between p-5 lg:col-span-5">
+          <div>
+            <div className="flex items-center justify-between gap-3 border-b border-[var(--cw-border)] pb-3.5">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-indigo-200/80 bg-indigo-50 text-indigo-700 dark:border-indigo-400/25 dark:bg-indigo-500/15 dark:text-indigo-300">
+                  <BarChart3 className="h-4 w-4" aria-hidden="true" />
+                </div>
+                <div>
+                  <h2 className="text-sm font-semibold text-[var(--cw-ink)]">
+                    Customer Intelligence Summary
+                  </h2>
+                  <p className="text-xs text-[var(--cw-muted)]">
+                    Memory enrichment &amp; retention signals
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <dl className="mt-4 space-y-2.5 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <dt className="text-[var(--cw-muted)]">Memory Profiles Saved</dt>
+                <dd className="font-semibold text-[var(--cw-ink)] tabular-nums">
+                  {data.memoryRecordCount.toLocaleString("en-US")}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <dt className="text-[var(--cw-muted)]">Profile Coverage</dt>
+                <dd className="font-semibold text-[var(--cw-ink)] tabular-nums">
+                  {memoryCoveragePct}%
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <dt className="text-[var(--cw-muted)]">Commerce Revenue Sync</dt>
+                <dd className="text-[var(--cw-muted)]">
+                  No commerce provider connected
+                </dd>
+              </div>
+            </dl>
+          </div>
+
+          <div className="mt-4 flex flex-wrap items-center gap-4 border-t border-[var(--cw-border)] pt-3.5">
+            <Link
+              href="/customers"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 transition-colors hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300"
+            >
+              <span>Customer Intelligence</span>
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
+            <Link
+              href="/analytics"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 transition-colors hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300"
+            >
+              <span>View Analytics</span>
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
+          </div>
+        </Card>
       </div>
     </div>
   );
